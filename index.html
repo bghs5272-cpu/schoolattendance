@@ -10,6 +10,9 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- SheetJS (엑셀/CSV 명렬표 읽기) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- JSZip & FileSaver (.hwpx 압축 해제 및 생성) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
   <!-- Pretendard 웹폰트 -->
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <style>
@@ -18,7 +21,6 @@
       background-color: #f8fafc;
       color: #1e293b;
     }
-    /* 커스텀 스크롤바 */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -52,7 +54,7 @@
   <!-- 상단 헤더 -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3.5 gap-3">
         <!-- 학교 타이틀 및 학급 정보 -->
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3">
@@ -66,25 +68,29 @@
                   학급 미설정
                 </span>
               </div>
-              <p class="text-xs text-slate-500 mt-0.5">학급 명렬표 연동 · 출결 특이사항 기록 · 달력 증빙 제출 현황 관리</p>
+              <p class="text-xs text-slate-500 mt-0.5">학급 명렬표 연동 · 출결 특이사항 기록 · 달력 증빙 조회 · 출결 서류(HWPX) 작성</p>
             </div>
           </div>
         </div>
 
-        <!-- 우측: 3개 메인 탭 네비게이션 -->
+        <!-- 우측: 4개 메인 탭 네비게이션 -->
         <div class="flex items-center">
-          <nav class="grid grid-cols-3 sm:flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl w-full sm:w-auto">
-            <button onclick="switchTab('tab1')" id="btn-tab1" class="tab-btn active flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+          <nav class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100 p-1.5 rounded-xl w-full lg:w-auto">
+            <button onclick="switchTab('tab1')" id="btn-tab1" class="tab-btn active flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
               <span class="w-5 h-5 rounded-full bg-white/20 text-[11px] flex items-center justify-center font-bold">1</span>
               <span>인적사항</span>
             </button>
-            <button onclick="switchTab('tab2')" id="btn-tab2" class="tab-btn flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+            <button onclick="switchTab('tab2')" id="btn-tab2" class="tab-btn flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
               <span class="w-5 h-5 rounded-full bg-slate-200/70 text-[11px] flex items-center justify-center font-bold">2</span>
               <span>출결 특이사항</span>
             </button>
-            <button onclick="switchTab('tab3')" id="btn-tab3" class="tab-btn flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+            <button onclick="switchTab('tab3')" id="btn-tab3" class="tab-btn flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
               <span class="w-5 h-5 rounded-full bg-slate-200/70 text-[11px] flex items-center justify-center font-bold">3</span>
               <span>기록 조회</span>
+            </button>
+            <button onclick="switchTab('tab4')" id="btn-tab4" class="tab-btn flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+              <span class="w-5 h-5 rounded-full bg-slate-200/70 text-[11px] flex items-center justify-center font-bold">4</span>
+              <span>출결 서류 작성</span>
             </button>
           </nav>
         </div>
@@ -102,7 +108,6 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- 좌측: 학급 및 담임교사 정보 + 등록 도구 -->
         <div class="lg:col-span-5 space-y-6">
-          <!-- 학급 기본 정보 카드 -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
             <div class="flex items-center gap-2.5 mb-4">
               <div class="p-2 rounded-lg bg-emerald-50 text-emerald-600">
@@ -118,14 +123,14 @@
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">학년</label>
                 <div class="relative">
-                  <input type="number" id="classGrade" min="1" max="3" placeholder="예: 1" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+                  <input type="number" id="classGrade" min="1" max="3" placeholder="예: 1" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                   <span class="absolute right-3.5 top-2.5 text-sm text-slate-400">학년</span>
                 </div>
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">반</label>
                 <div class="relative">
-                  <input type="number" id="classRoom" min="1" max="20" placeholder="예: 7" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+                  <input type="number" id="classRoom" min="1" max="20" placeholder="예: 7" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                   <span class="absolute right-3.5 top-2.5 text-sm text-slate-400">반</span>
                 </div>
               </div>
@@ -133,59 +138,71 @@
 
             <div class="mb-4">
               <label class="block text-xs font-bold text-slate-700 mb-1">담임교사 성명</label>
-              <input type="text" id="teacherName" placeholder="담임교사 성명 입력" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+              <input type="text" id="teacherName" placeholder="담임교사 성명 입력" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             </div>
 
-            <button onclick="saveClassInfo()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition flex items-center justify-center gap-2 shadow-xs">
-              <i data-lucide="save" class="w-4 h-4"></i>
-              <span>학급 정보 저장 및 즉시 연동</span>
-            </button>
+            <div class="flex gap-2">
+              <button type="button" onclick="confirmClearClassInfo()" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-sm transition shrink-0">
+                초기화
+              </button>
+              <button type="button" onclick="saveClassInfo()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition flex items-center justify-center gap-2 shadow-xs">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                <span>학급 정보 저장 및 즉시 연동</span>
+              </button>
+            </div>
           </div>
 
-          <!-- 학생 명렬표 등록 (수동 / 엑셀 / 붙여넣기) -->
+          <!-- 학생 명렬표 등록 카드 (수동 입력 / 엑셀 업로드 / 샘플 다운로드 / 일괄 붙여넣기) -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
             <div class="flex items-center gap-2.5">
-              <div class="p-2 rounded-lg bg-slate-100 text-slate-700">
+              <div class="p-2 rounded-lg bg-blue-50 text-blue-600">
                 <i data-lucide="users" class="w-5 h-5"></i>
               </div>
               <div>
                 <h2 class="text-base font-bold text-slate-900">학생 명렬표 등록</h2>
-                <p class="text-xs text-slate-500">수동 입력, 엑셀 파일(.xlsx/.csv), 또는 일괄 붙여넣기를 지원합니다.</p>
+                <p class="text-xs text-slate-500">엑셀 일괄 업로드 또는 수동 입력으로 우리 반 명렬표를 등록하세요.</p>
               </div>
             </div>
 
-            <!-- 1) 개별 수동 추가 -->
-            <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div class="text-xs font-bold text-slate-700 mb-2">방법 1. 개별 학생 수동 추가</div>
+            <!-- 1) 엑셀 파일 일괄 등록 & 샘플 엑셀 다운로드 -->
+            <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+                  엑셀(.xlsx / .csv)로 한 번에 입력
+                </span>
+                <button type="button" onclick="downloadSampleExcel()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold transition shadow-2xs">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>샘플 엑셀 받기</span>
+                </button>
+              </div>
+              <p class="text-[11px] text-emerald-800/90 leading-relaxed">
+                <strong>[샘플 엑셀 받기]</strong>를 눌러 양식을 내려받은 뒤, 번호와 이름을 수정해서 아래 버튼으로 업로드하면 즉시 등록됩니다.
+              </p>
+              <label class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold cursor-pointer transition shadow-2xs">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>엑셀 파일 선택하여 명렬표 업로드</span>
+                <input type="file" accept=".xlsx,.xls,.csv" onchange="handleExcelUpload(event)" class="hidden" />
+              </label>
+            </div>
+
+            <!-- 2) 수동 개별 학생 입력 -->
+            <div class="space-y-2 pt-1 border-t border-slate-100">
+              <label class="block text-xs font-bold text-slate-700">수동 개별 추가</label>
               <div class="flex gap-2">
-                <input type="number" id="newStudentNum" min="1" max="50" placeholder="번호" class="w-24 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                <input type="text" id="newStudentName" placeholder="학생 이름 (예: 김배곧)" onkeydown="if(event.key==='Enter') addSingleStudent()" class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                <button onclick="addSingleStudent()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-bold shrink-0 transition">
+                <input type="number" id="newStudentNum" min="1" max="50" placeholder="번호" class="w-20 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <input type="text" id="newStudentName" placeholder="학생 이름 (예: 김배곧)" onkeydown="if(event.key==='Enter') addSingleStudent()" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <button type="button" onclick="addSingleStudent()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition shrink-0">
                   추가
                 </button>
               </div>
             </div>
 
-            <!-- 2) 엑셀 업로드 -->
-            <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold text-slate-700">방법 2. 엑셀(.xlsx, .xls, .csv) 파일 업로드</span>
-                <button onclick="downloadSampleExcel()" class="text-[11px] text-emerald-600 hover:underline font-bold">샘플 엑셀 받기</button>
-              </div>
-              <label class="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-white hover:bg-emerald-50/50 hover:border-emerald-400 transition">
-                <div class="flex flex-col items-center justify-center pt-2 pb-2 text-center px-3">
-                  <i data-lucide="file-spreadsheet" class="w-6 h-6 text-emerald-600 mb-1"></i>
-                  <p class="text-xs text-slate-600"><span class="font-bold text-emerald-600">엑셀 파일 선택</span> (번호, 이름 열 자동 인식)</p>
-                </div>
-                <input type="file" id="excelRosterInput" accept=".xlsx,.xls,.csv" onchange="handleExcelUpload(event)" class="hidden" />
-              </label>
-            </div>
-
-            <!-- 3) 다중 텍스트 붙여넣기 -->
-            <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div class="text-xs font-bold text-slate-700 mb-1.5">방법 3. 명렬표 한 번에 붙여넣기</div>
-              <textarea id="bulkPasteText" rows="3" placeholder="예시:&#10;1 김배곧&#10;2 이해솔" class="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 mb-2"></textarea>
-              <button onclick="handleBulkPaste()" class="w-full bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold py-2 px-3 rounded-xl text-xs transition">
+            <!-- 3) 텍스트 일괄 붙여넣기 -->
+            <div class="space-y-2 pt-1 border-t border-slate-100">
+              <label class="block text-xs font-bold text-slate-700">일괄 붙여넣기 (번호 이름)</label>
+              <textarea id="bulkPasteText" rows="3" placeholder="예:&#10;1 김배곧&#10;2 이해솔" class="w-full rounded-xl border border-slate-300 p-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+              <button type="button" onclick="handleBulkPaste()" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
                 붙여넣은 명단 일괄 등록
               </button>
             </div>
@@ -211,13 +228,11 @@
             </div>
 
             <div class="flex-1 overflow-y-auto max-h-[560px] mt-4">
-              <div id="studentRosterGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                <!-- 학생 카드 동적 렌더링 -->
-              </div>
+              <div id="studentRosterGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5"></div>
               <div id="emptyRosterState" class="hidden py-16 text-center text-slate-400">
                 <i data-lucide="user-plus" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
                 <p class="text-sm font-medium text-slate-500">등록된 학생이 없습니다.</p>
-                <p class="text-xs mt-1">좌측에서 수동 입력, 엑셀 업로드, 또는 기본 샘플 불러오기를 이용해 주세요.</p>
+                <p class="text-xs mt-1">좌측에서 수동 입력, 엑셀 업로드, 또는 샘플 예시 채우기를 이용해 주세요.</p>
               </div>
             </div>
           </div>
@@ -236,7 +251,7 @@
               <i data-lucide="clipboard-edit" class="w-5 h-5 text-emerald-600"></i>
               출결 특이사항 기록
             </h2>
-            <p class="text-xs text-slate-500 mt-0.5">학생과 날짜, 유형을 선택하면 교시가 자동으로 체크되며 저장 시 [3. 기록 조회] 달력에 반영됩니다.</p>
+            <p class="text-xs text-slate-500 mt-0.5">학생과 날짜, 유형을 선택하면 교시가 자동으로 체크되며 저장 시 [3. 기록 조회]와 [4. 출결 서류 작성]에 반영됩니다.</p>
           </div>
           <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
             인적사항 명렬표 실시간 연동
@@ -246,9 +261,7 @@
         <!-- 1단계: 학생 선택 -->
         <div>
           <label class="block text-sm font-bold text-slate-800 mb-2">1. 학생 선택 (명렬표 연동)</label>
-          <div id="tab2StudentSelector" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2 max-h-44 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200">
-            <!-- 동적 학생 버튼 -->
-          </div>
+          <div id="tab2StudentSelector" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2 max-h-44 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200"></div>
         </div>
 
         <!-- 2단계: 날짜 선택 -->
@@ -264,27 +277,27 @@
           </div>
         </div>
 
-        <!-- 3단계: 출결 분류 (유형 아이콘 / 사유 아이콘 / 상세) -->
+        <!-- 3단계: 출결 분류 (시각적 컬러 아이콘 포함) -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <!-- 유형 (컬러 SVG 아이콘 포함) -->
+          <!-- 유형 -->
           <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
             <label class="block text-xs font-bold text-slate-700 mb-2.5">유형 선택</label>
             <div class="grid grid-cols-2 gap-2" id="attTypeGroup">
-              <button type="button" onclick="selectAttType('결석')" data-val="결석" class="att-type-btn py-2.5 px-3 rounded-xl text-sm font-bold border border-slate-300 bg-white text-slate-700 transition flex items-center justify-center gap-1.5"></button>
-              <button type="button" onclick="selectAttType('조퇴')" data-val="조퇴" class="att-type-btn py-2.5 px-3 rounded-xl text-sm font-bold border border-slate-300 bg-white text-slate-700 transition flex items-center justify-center gap-1.5"></button>
-              <button type="button" onclick="selectAttType('지각')" data-val="지각" class="att-type-btn py-2.5 px-3 rounded-xl text-sm font-bold border border-slate-300 bg-white text-slate-700 transition flex items-center justify-center gap-1.5"></button>
-              <button type="button" onclick="selectAttType('결과')" data-val="결과" class="att-type-btn py-2.5 px-3 rounded-xl text-sm font-bold border border-slate-300 bg-white text-slate-700 transition flex items-center justify-center gap-1.5"></button>
+              <button type="button" onclick="selectAttType('결석')" data-val="결석" class="att-type-btn"></button>
+              <button type="button" onclick="selectAttType('조퇴')" data-val="조퇴" class="att-type-btn"></button>
+              <button type="button" onclick="selectAttType('지각')" data-val="지각" class="att-type-btn"></button>
+              <button type="button" onclick="selectAttType('결과')" data-val="결과" class="att-type-btn"></button>
             </div>
           </div>
 
-          <!-- 사유 (컬러 SVG 아이콘 포함) -->
+          <!-- 사유 -->
           <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
             <label class="block text-xs font-bold text-slate-700 mb-2.5">사유 구분</label>
             <div class="grid grid-cols-2 gap-2" id="attReasonCatGroup">
-              <button type="button" onclick="selectAttReasonCat('질병')" data-val="질병" class="att-cat-btn py-2.5 px-3 rounded-xl text-sm font-bold border border-slate-300 bg-white text-slate-700 transition flex items-center justify-center gap-1.5"></button>
-              <button type="button" onclick="selectAttReasonCat('인정')" data-val="인정" class="att-cat-btn py-2.5 px-3 rounded-xl text-sm font-bold border border-slate-300 bg-white text-slate-700 transition flex items-center justify-center gap-1.5"></button>
-              <button type="button" onclick="selectAttReasonCat('미인정')" data-val="미인정" class="att-cat-btn py-2.5 px-3 rounded-xl text-sm font-bold border border-slate-300 bg-white text-slate-700 transition flex items-center justify-center gap-1.5"></button>
-              <button type="button" onclick="selectAttReasonCat('기타')" data-val="기타" class="att-cat-btn py-2.5 px-3 rounded-xl text-sm font-bold border border-slate-300 bg-white text-slate-700 transition flex items-center justify-center gap-1.5"></button>
+              <button type="button" onclick="selectAttReasonCat('질병')" data-val="질병" class="att-cat-btn"></button>
+              <button type="button" onclick="selectAttReasonCat('인정')" data-val="인정" class="att-cat-btn"></button>
+              <button type="button" onclick="selectAttReasonCat('미인정')" data-val="미인정" class="att-cat-btn"></button>
+              <button type="button" onclick="selectAttReasonCat('기타')" data-val="기타" class="att-cat-btn"></button>
             </div>
           </div>
 
@@ -313,15 +326,13 @@
               <span>깨끗이</span>
             </button>
           </div>
-          <div id="attPeriodContainer" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-2">
-            <!-- 조회 ~ 종례 버튼 동적 생성 -->
-          </div>
+          <div id="attPeriodContainer" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-2"></div>
         </div>
 
         <!-- 5단계: 구체적 사유 입력 및 저장 -->
         <div>
           <label class="block text-sm font-bold text-slate-800 mb-2">구체적 사유 입력</label>
-          <input type="text" id="attReasonText" placeholder="예: 몸살 및 감기, 치과 진료, 가족 경조사 등" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input type="text" id="attReasonText" placeholder="예: 몸살 및 감기, 치과 진료, 생리통, 가족 경조사 등" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
 
         <div class="pt-2 flex justify-end">
@@ -357,7 +368,6 @@
             </button>
           </div>
 
-          <!-- 범례 안내 (서류 일부제출 문구 제거, 비율 원호 안내만 표시) -->
           <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600 bg-slate-50 px-3.5 py-2.5 rounded-xl mb-4 border border-slate-100">
             <div class="flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>
@@ -366,9 +376,9 @@
             <div class="flex items-center gap-1.5">
               <svg class="w-4 h-4 -rotate-90" viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="9" fill="none" stroke="#e2e8f0" stroke-width="3"></circle>
-                <circle cx="12" cy="12" r="9" fill="none" stroke="#16a34a" stroke-width="3" stroke-dasharray="18.85 56.55"></circle>
+                <circle cx="12" cy="12" r="9" fill="none" stroke="#16a34a" stroke-width="3" stroke-dasharray="28.27 56.55"></circle>
               </svg>
-              <span>서류 제출 비율(%)만큼 초록색 원 표시</span>
+              <span>서류 제출 비율(%)만큼 초록색 원호 표시</span>
             </div>
             <div class="flex items-center gap-1.5">
               <svg class="w-4 h-4 -rotate-90" viewBox="0 0 24 24">
@@ -378,7 +388,6 @@
             </div>
           </div>
 
-          <!-- 요일 헤더 -->
           <div class="grid grid-cols-7 text-center text-xs font-bold text-slate-500 pb-2 border-b border-slate-100">
             <div class="text-rose-500">일</div>
             <div>월</div>
@@ -389,10 +398,7 @@
             <div class="text-blue-600">토</div>
           </div>
 
-          <!-- 달력 날짜 그리드 -->
-          <div id="calendarGrid" class="grid grid-cols-7 gap-1.5 mt-2">
-            <!-- 날짜 셀 동적 생성 -->
-          </div>
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1.5 mt-2"></div>
         </div>
 
         <!-- 우측: 선택한 날짜의 출결 상세 내역 -->
@@ -401,18 +407,92 @@
             <div class="flex items-center gap-2">
               <i data-lucide="calendar-check" class="w-5 h-5 text-emerald-600"></i>
               <h3 id="selectedDateHeader" class="text-base sm:text-lg font-bold text-slate-900">
-                2026년 12월 13일(0건)
+                2026년 12월 14일(0건)
               </h3>
             </div>
-            <span id="dayDocCompleteBadge" class="hidden inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
-              <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
-              서류제출 완료
-            </span>
+            <div class="flex items-center gap-2">
+              <span id="dayDocCompleteBadge" class="hidden inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                서류제출 완료
+              </span>
+              <button type="button" onclick="confirmClearAllRecords()" class="text-xs px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold transition">
+                목록 전체 비우기
+              </button>
+            </div>
           </div>
 
-          <div id="dayRecordsContainer" class="flex-1 space-y-3 mt-4 overflow-y-auto max-h-[520px]">
-            <!-- 해당 날짜 출결 기록 카드 동적 렌더링 -->
+          <div id="dayRecordsContainer" class="flex-1 space-y-3 mt-4 overflow-y-auto max-h-[520px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 4. 출결 서류 작성 탭 (특이사항 연동 / 수동 7단계 순차 마법사 + HWPX)   -->
+    <!-- ===================================================================== -->
+    <section id="tab4" class="tab-content hidden animate-fade-in space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 좌측: 7단계 순차 서류 작성 마법사 -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="file-text" class="w-5 h-5 text-emerald-600"></i>
+                출결 서류 순차 작성
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">[2. 출결 특이사항] 기록을 불러오거나, 처음부터 수동으로 7단계 작성을 진행하세요.</p>
+            </div>
+            <button type="button" onclick="openTemplateModal()" id="templateStatusBtn"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition shadow-2xs">
+              <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+              <span id="templateStatusText">학교 양식(.hwpx) 등록 (0/3)</span>
+            </button>
           </div>
+
+          <!-- 작성 방식 선택: 출결 특이사항 연동 불러오기 vs 수동 작성 -->
+          <div class="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-3.5 sm:p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
+                <i data-lucide="link" class="w-3.5 h-3.5 text-emerald-600"></i>
+                <span>2. 출결 특이사항 기록 불러오기 (클릭 시 자동 입력)</span>
+              </div>
+              <button type="button" onclick="resetWizardManual()"
+                class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold transition shadow-2xs">
+                + 처음부터 수동 작성
+              </button>
+            </div>
+            <div id="wizLinkedRecordsBar" class="flex gap-2 overflow-x-auto pb-1"></div>
+          </div>
+
+          <!-- 7단계 순차 진행 스텝 바 -->
+          <div id="wizStepIndicator" class="grid grid-cols-7 gap-1"></div>
+
+          <!-- 현재 단계 컨텐츠 컨테이너 -->
+          <div id="wizStepBody" class="min-h-[300px] bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 sm:p-5"></div>
+
+          <!-- 이전 / 다음 버튼 네비게이션 -->
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <button type="button" id="wizPrevBtn" onclick="prevWizStep()" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-bold text-slate-700 transition">
+              ← 이전 단계
+            </button>
+            <button type="button" id="wizNextBtn" onclick="nextWizStep()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition">
+              다음 단계 →
+            </button>
+          </div>
+        </div>
+
+        <!-- 우측: 생성된 출결 서류 목록 및 HWPX 다운로드 -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-bold text-slate-900">작성된 출결 서류 목록</h3>
+              <span id="docListCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">0건</span>
+            </div>
+            <button type="button" onclick="confirmClearAllDocs()" class="text-xs px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold transition">
+              목록 전체 비우기
+            </button>
+          </div>
+
+          <div id="docListContainer" class="flex-1 space-y-3 mt-4 overflow-y-auto max-h-[600px]"></div>
         </div>
       </div>
     </section>
@@ -420,7 +500,7 @@
   </main>
 
   <!-- ===================================================================== -->
-  <!-- 모달: 기록 조회 -> 출결 특이사항 수정 모달                             -->
+  <!-- 모달 1: 기록 조회 -> 출결 특이사항 수정 모달                          -->
   <!-- ===================================================================== -->
   <div id="editRecordModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
@@ -446,19 +526,19 @@
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
           <div class="text-xs font-bold text-slate-700 mb-2">유형</div>
           <div class="grid grid-cols-2 gap-1.5" id="editTypeGroup">
-            <button type="button" onclick="selectEditType('결석')" data-val="결석" class="edit-type-btn py-1.5 rounded-lg text-xs font-bold border bg-white flex items-center justify-center gap-1"></button>
-            <button type="button" onclick="selectEditType('조퇴')" data-val="조퇴" class="edit-type-btn py-1.5 rounded-lg text-xs font-bold border bg-white flex items-center justify-center gap-1"></button>
-            <button type="button" onclick="selectEditType('지각')" data-val="지각" class="edit-type-btn py-1.5 rounded-lg text-xs font-bold border bg-white flex items-center justify-center gap-1"></button>
-            <button type="button" onclick="selectEditType('결과')" data-val="결과" class="edit-type-btn py-1.5 rounded-lg text-xs font-bold border bg-white flex items-center justify-center gap-1"></button>
+            <button type="button" onclick="selectEditType('결석')" data-val="결석" class="edit-type-btn"></button>
+            <button type="button" onclick="selectEditType('조퇴')" data-val="조퇴" class="edit-type-btn"></button>
+            <button type="button" onclick="selectEditType('지각')" data-val="지각" class="edit-type-btn"></button>
+            <button type="button" onclick="selectEditType('결과')" data-val="결과" class="edit-type-btn"></button>
           </div>
         </div>
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
           <div class="text-xs font-bold text-slate-700 mb-2">사유</div>
           <div class="grid grid-cols-2 gap-1.5" id="editCatGroup">
-            <button type="button" onclick="selectEditCat('질병')" data-val="질병" class="edit-cat-btn py-1.5 rounded-lg text-xs font-bold border bg-white flex items-center justify-center gap-1"></button>
-            <button type="button" onclick="selectEditCat('인정')" data-val="인정" class="edit-cat-btn py-1.5 rounded-lg text-xs font-bold border bg-white flex items-center justify-center gap-1"></button>
-            <button type="button" onclick="selectEditCat('미인정')" data-val="미인정" class="edit-cat-btn py-1.5 rounded-lg text-xs font-bold border bg-white flex items-center justify-center gap-1"></button>
-            <button type="button" onclick="selectEditCat('기타')" data-val="기타" class="edit-cat-btn py-1.5 rounded-lg text-xs font-bold border bg-white flex items-center justify-center gap-1"></button>
+            <button type="button" onclick="selectEditCat('질병')" data-val="질병" class="edit-cat-btn"></button>
+            <button type="button" onclick="selectEditCat('인정')" data-val="인정" class="edit-cat-btn"></button>
+            <button type="button" onclick="selectEditCat('미인정')" data-val="미인정" class="edit-cat-btn"></button>
+            <button type="button" onclick="selectEditCat('기타')" data-val="기타" class="edit-cat-btn"></button>
           </div>
         </div>
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
@@ -495,7 +575,71 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- 모달: 확인 대화상자 (삭제 / 전체 비우기 재확인)                         -->
+  <!-- 모달 2: 배곧해솔중학교 원본 HWPX 양식 3종 업로드 모달                   -->
+  <!-- ===================================================================== -->
+  <div id="templateUploadModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-900">배곧해솔중학교 원본 양식(.hwpx) 등록</h3>
+          <p class="text-xs text-slate-500 mt-0.5"><code>{{}}</code> 표식이 들어있는 학교 원본 한글 양식 3개를 등록해 주세요.</p>
+        </div>
+        <button onclick="closeTemplateModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <!-- 1. 출결 신고서 -->
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900">1. 출결 신고서 양식 (.hwpx)</div>
+            <div id="tplName-report" class="text-[11px] text-slate-500 truncate mt-0.5">미등록</div>
+          </div>
+          <label class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shrink-0 transition">
+            파일 선택
+            <input type="file" accept=".hwpx" onchange="handleTemplateFileUpload('report', event)" class="hidden" />
+          </label>
+        </div>
+
+        <!-- 2. 담임 의견서 -->
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900">2. 담임 의견서 양식 (.hwpx)</div>
+            <div id="tplName-teacher" class="text-[11px] text-slate-500 truncate mt-0.5">미등록</div>
+          </div>
+          <label class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shrink-0 transition">
+            파일 선택
+            <input type="file" accept=".hwpx" onchange="handleTemplateFileUpload('teacher', event)" class="hidden" />
+          </label>
+        </div>
+
+        <!-- 3. 보호자 의견서 -->
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900">3. 보호자 의견서 양식 (.hwpx)</div>
+            <div id="tplName-parent" class="text-[11px] text-slate-500 truncate mt-0.5">미등록</div>
+          </div>
+          <label class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shrink-0 transition">
+            파일 선택
+            <input type="file" accept=".hwpx" onchange="handleTemplateFileUpload('parent', event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3 text-[11px] text-emerald-900 leading-relaxed">
+        <strong>치환 규칙 안내:</strong> 원본 양식의 밑줄·표·결재란·서명란 줄맞춤은 100% 보존되며 오직 <code>{{학년}}</code>, <code>{{반}}</code>, <code>{{번호}}</code>, <code>{{성명}}</code>, <code>{{년도}}</code>, <code>{{시작월}}</code>, <code>{{시작일}}</code>, <code>{{끝월}}</code>, <code>{{끝일}}</code>, <code>{{일수}}</code>, <code>{{사유}}</code>, <code>{{학생이름}}</code>, <code>{{증빙서류}}</code>, <code>{{질병결석}}~{{인정결과}}</code> 표식과 증빙자료 <code>□→■</code>만 정확히 치환됩니다.
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+        <button type="button" onclick="clearUploadedTemplates()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition">등록 양식 전체 초기화</button>
+        <button type="button" onclick="closeTemplateModal()" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 모달 3: 확인 대화상자 (삭제 / 전체 비우기 재확인)                       -->
   <!-- ===================================================================== -->
   <div id="confirmDialogModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
@@ -515,9 +659,7 @@
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- 토스트 알림 컨테이너                                                   -->
-  <!-- ===================================================================== -->
+  <!-- 토스트 알림 컨테이너 -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script>
@@ -526,12 +668,24 @@
     // =========================================================================
     const PERIODS = ['조회', '1교시', '2교시', '3교시', '4교시', '5교시', '6교시', '7교시', '종례'];
     const STORAGE_KEYS = {
-      CLASS_INFO: 'bghs_class_info_v3',
-      STUDENTS: 'bghs_students_v3',
-      RECORDS: 'bghs_attendance_records_v3'
+      CLASS_INFO: 'bghs_class_info_v4',
+      STUDENTS: 'bghs_students_v4',
+      RECORDS: 'bghs_attendance_records_v4',
+      DOCS: 'bghs_attendance_docs_v4',
+      TEMPLATES: 'bghs_hwpx_templates_v4'
     };
 
-    // 직관적인 컬러 배지형 SVG 아이콘 (결석·조퇴·지각·결과)
+    const WIZ_STEPS = [
+      { num: 1, title: '인적사항' },
+      { num: 2, title: '유형' },
+      { num: 3, title: '사유' },
+      { num: 4, title: '날짜/교시' },
+      { num: 5, title: '상세사유' },
+      { num: 6, title: '증빙서류' },
+      { num: 7, title: '최종확인' }
+    ];
+
+    // 시각적으로 직관적인 컬러 배지형 SVG 아이콘 (결석·조퇴·지각·결과)
     const TYPE_ICONS = {
       '결석': `<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none">
         <rect x="2" y="2" width="20" height="20" rx="6" fill="#FEE2E2"/>
@@ -554,7 +708,7 @@
       </svg>`
     };
 
-    // 직관적인 컬러 배지형 SVG 아이콘 (질병·인정·미인정·기타)
+    // 시각적으로 직관적인 컬러 배지형 SVG 아이콘 (질병·인정·미인정·기타)
     const CAT_ICONS = {
       '질병': `<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none">
         <rect x="2" y="2" width="20" height="20" rx="6" fill="#E0F2FE"/>
@@ -577,17 +731,31 @@
       </svg>`
     };
 
+    const TYPE_DESCRIPTIONS = {
+      '결석': '하루 이상 등교하지 않음',
+      '지각': '늦게 등교함',
+      '조퇴': '수업 중간에 하교함',
+      '결과': '일부 수업에 빠짐'
+    };
+
+    const CAT_DESCRIPTIONS = {
+      '질병': '아파서, 병원 진료',
+      '인정': '경조사, 법정감염병, 생리통, 체험학습, 학생 선수',
+      '미인정': '무단, 늦잠, 출석거부 등',
+      '기타': '가족 돌봄, 친인척 경조사 등 (사전 내부기안 결재)'
+    };
+
     const DEMO_SAMPLE_STUDENTS = [
       { id: 'st_sample_1', num: 1, name: '김배곧' },
       { id: 'st_sample_2', num: 2, name: '이해솔' }
     ];
 
-    // 초기 상태: 학급, 담임교사, 학생 명렬표 모두 비어 있음
     let state = {
       classInfo: { grade: '', room: '', teacher: '' },
       students: [],
       records: [],
-      // 탭 2 상태
+      docs: [],
+      templates: { report: null, teacher: null, parent: null },
       attForm: {
         studentId: null,
         date: getTodayStr(),
@@ -597,7 +765,6 @@
         periods: [...PERIODS],
         reasonText: ''
       },
-      // 탭 3 달력 상태
       calYear: new Date().getFullYear(),
       calMonth: new Date().getMonth(),
       selectedCalDate: getTodayStr(),
@@ -607,11 +774,30 @@
         reasonCat: '질병',
         detail: '질병',
         periods: []
+      },
+      wiz: {
+        currentStep: 1,
+        maxUnlockedStep: 1,
+        editingDocId: null,
+        linkedRecordId: null,
+        studentId: null,
+        type: '결석',
+        reasonCat: '질병',
+        startDate: getTodayStr(),
+        endDate: getTodayStr(),
+        days: 1,
+        periods: [],
+        isExamPeriod: false,
+        reasonText: '',
+        needReport: true,
+        opinionType: 'none',
+        evidenceType: '진단서',
+        customEvidence: ''
       }
     };
 
     // =========================================================================
-    // 2. 유틸리티 함수
+    // 2. 유틸리티 및 스토리지 관리
     // =========================================================================
     function getTodayStr() {
       const d = new Date();
@@ -668,150 +854,177 @@
     }
 
     function saveToStorage() {
-      localStorage.setItem(STORAGE_KEYS.CLASS_INFO, JSON.stringify(state.classInfo));
-      localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(state.students));
-      localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
+      const entries = [
+        [STORAGE_KEYS.CLASS_INFO, state.classInfo],
+        [STORAGE_KEYS.STUDENTS, state.students],
+        [STORAGE_KEYS.RECORDS, state.records],
+        [STORAGE_KEYS.DOCS, state.docs],
+        [STORAGE_KEYS.TEMPLATES, state.templates]
+      ];
+      entries.forEach(([key, val]) => {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) {
+          console.error(`Storage save error (${key}):`, e);
+        }
+      });
     }
 
     function loadFromStorage() {
       try {
-        const ci = JSON.parse(localStorage.getItem(STORAGE_KEYS.CLASS_INFO));
-        if (ci) state.classInfo = ci;
-        const st = JSON.parse(localStorage.getItem(STORAGE_KEYS.STUDENTS));
-        if (Array.isArray(st)) state.students = st;
-        const rc = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS));
-        if (Array.isArray(rc)) state.records = rc;
+        const c = localStorage.getItem(STORAGE_KEYS.CLASS_INFO);
+        if (c) state.classInfo = JSON.parse(c);
+        const s = localStorage.getItem(STORAGE_KEYS.STUDENTS);
+        if (s) state.students = JSON.parse(s);
+        const r = localStorage.getItem(STORAGE_KEYS.RECORDS);
+        if (r) state.records = JSON.parse(r);
+        const d = localStorage.getItem(STORAGE_KEYS.DOCS);
+        if (d) state.docs = JSON.parse(d);
+        const t = localStorage.getItem(STORAGE_KEYS.TEMPLATES);
+        if (t) state.templates = JSON.parse(t);
       } catch (e) {
         console.error('Storage load error:', e);
       }
     }
 
     // =========================================================================
-    // 3. 초기화 및 탭 전환
-    // =========================================================================
-    window.addEventListener('DOMContentLoaded', () => {
-      loadFromStorage();
-
-      // 학급 정보 폼 초기화 (저장된 값이 없으면 빈칸 유지)
-      document.getElementById('classGrade').value = state.classInfo.grade || '';
-      document.getElementById('classRoom').value = state.classInfo.room || '';
-      document.getElementById('teacherName').value = state.classInfo.teacher || '';
-      updateHeaderBadge();
-
-      // 탭 2 날짜 초기화
-      document.getElementById('attDate').value = state.attForm.date;
-      document.getElementById('attDate').addEventListener('change', (e) => {
-        state.attForm.date = e.target.value;
-        updateAttPreview();
-      });
-
-      renderRoster();
-      syncStudentSelectors();
-      renderAttFormUI();
-      renderCalendar();
-      renderDayRecords();
-      lucide.createIcons();
-    });
-
-    function switchTab(tabId) {
-      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-      document.getElementById(tabId).classList.remove('hidden');
-
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('active');
-        const badge = btn.querySelector('span:first-child');
-        if (badge) {
-          badge.classList.remove('bg-white/20');
-          badge.classList.add('bg-slate-200/70');
-        }
-      });
-
-      const activeBtn = document.getElementById('btn-' + tabId);
-      activeBtn.classList.add('active');
-      const activeBadge = activeBtn.querySelector('span:first-child');
-      if (activeBadge) {
-        activeBadge.classList.remove('bg-slate-200/70');
-        activeBadge.classList.add('bg-white/20');
-      }
-
-      if (tabId === 'tab2') {
-        syncStudentSelectors();
-        renderAttFormUI();
-      } else if (tabId === 'tab3') {
-        renderCalendar();
-        renderDayRecords();
-      }
-      lucide.createIcons();
-    }
-
-    // =========================================================================
-    // 4. 탭 1: 인적사항 (학급 정보 & 학생 명렬표 - 초기 상태 완전 빈칸)
+    // 3. 상단 헤더 배지 및 메인 탭 전환
     // =========================================================================
     function updateHeaderBadge() {
-      const { grade, room, teacher } = state.classInfo;
       const badge = document.getElementById('headerClassBadge');
-      if (grade && room) {
-        badge.textContent = `${grade}학년 ${room}반${teacher ? ` · 담임 ${teacher}` : ''}`;
-        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+      if (!badge) return;
+      if (state.classInfo.grade && state.classInfo.room) {
+        const tPart = state.classInfo.teacher ? ` · 담임 ${state.classInfo.teacher}` : '';
+        badge.textContent = `${state.classInfo.grade}학년 ${state.classInfo.room}반${tPart}`;
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
       } else {
         badge.textContent = '학급 미설정';
         badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200';
       }
     }
 
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+        const numBadge = btn.querySelector('span:first-child');
+        if (numBadge) numBadge.className = 'w-5 h-5 rounded-full bg-slate-200/70 text-[11px] flex items-center justify-center font-bold';
+      });
+
+      const targetSec = document.getElementById(tabId);
+      if (targetSec) targetSec.classList.remove('hidden');
+
+      const activeBtn = document.getElementById(`btn-${tabId}`);
+      if (activeBtn) {
+        activeBtn.classList.add('active');
+        const numBadge = activeBtn.querySelector('span:first-child');
+        if (numBadge) numBadge.className = 'w-5 h-5 rounded-full bg-white/20 text-[11px] flex items-center justify-center font-bold';
+      }
+
+      if (tabId === 'tab2') renderAttFormUI();
+      if (tabId === 'tab3') renderCalendar();
+      if (tabId === 'tab4') {
+        renderWizard();
+        renderDocList();
+        updateTemplateStatusUI();
+      }
+    }
+
+    // =========================================================================
+    // 4. [탭 1] 인적사항 (학급 정보 & 학생 명렬표 수동/엑셀/일괄 관리)
+    // =========================================================================
     function saveClassInfo() {
       const grade = document.getElementById('classGrade').value.trim();
       const room = document.getElementById('classRoom').value.trim();
       const teacher = document.getElementById('teacherName').value.trim();
 
-      if (!grade || !room) {
-        showToast('학년과 반을 입력해 주세요.', 'error');
-        return;
-      }
-
       state.classInfo = { grade, room, teacher };
       saveToStorage();
       updateHeaderBadge();
-      showToast(`${grade}학년 ${room}반 학급 정보가 저장되었습니다.`);
+      showToast('학급 및 담임교사 정보가 저장되어 전체 탭에 연동되었습니다.');
     }
 
-    function addSingleStudent() {
-      const numVal = parseInt(document.getElementById('newStudentNum').value, 10);
-      const nameVal = document.getElementById('newStudentName').value.trim();
+    function confirmClearClassInfo() {
+      openConfirmDialog(
+        '학급 및 담임교사 정보 초기화',
+        '입력된 학년, 반, 담임교사 성명을 모두 초기화하시겠습니까?',
+        () => {
+          state.classInfo = { grade: '', room: '', teacher: '' };
+          document.getElementById('classGrade').value = '';
+          document.getElementById('classRoom').value = '';
+          document.getElementById('teacherName').value = '';
+          saveToStorage();
+          updateHeaderBadge();
+          showToast('학급 및 담임교사 정보가 초기화되었습니다.', 'info');
+        }
+      );
+    }
 
-      if (!numVal || !nameVal) {
-        showToast('학생 번호와 이름을 모두 입력해 주세요.', 'error');
+    function renderRoster() {
+      const grid = document.getElementById('studentRosterGrid');
+      const empty = document.getElementById('emptyRosterState');
+      const badge = document.getElementById('studentCountBadge');
+      if (!grid || !empty || !badge) return;
+
+      state.students.sort((a, b) => Number(a.num) - Number(b.num));
+      badge.textContent = `${state.students.length}명`;
+
+      if (state.students.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
         return;
       }
 
-      const existIdx = state.students.findIndex(s => s.num === numVal);
-      if (existIdx !== -1) {
-        state.students[existIdx].name = nameVal;
-      } else {
-        state.students.push({
-          id: 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          num: numVal,
-          name: nameVal
-        });
-      }
-
-      state.students.sort((a, b) => a.num - b.num);
-      saveToStorage();
-      renderRoster();
-      syncStudentSelectors();
-
-      document.getElementById('newStudentNum').value = numVal + 1;
-      document.getElementById('newStudentName').value = '';
-      document.getElementById('newStudentName').focus();
-      showToast(`${numVal}번 ${nameVal} 학생이 등록되었습니다.`);
+      empty.classList.add('hidden');
+      grid.innerHTML = state.students.map(st => `
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-300 transition">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center justify-center shrink-0">${st.num}</span>
+            <span class="text-sm font-bold text-slate-800 truncate">${st.name}</span>
+          </div>
+          <button type="button" onclick="deleteStudent('${st.id}')" title="삭제" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
     }
 
-    function deleteStudent(stId) {
-      state.students = state.students.filter(s => s.id !== stId);
-      if (state.attForm.studentId === stId) state.attForm.studentId = null;
+    function addSingleStudent() {
+      const numEl = document.getElementById('newStudentNum');
+      const nameEl = document.getElementById('newStudentName');
+      const num = parseInt(numEl.value, 10);
+      const name = nameEl.value.trim();
+
+      if (!num || num < 1 || !name) {
+        showToast('번호와 학생 이름을 모두 입력해 주세요.', 'error');
+        return;
+      }
+
+      const existIdx = state.students.findIndex(s => Number(s.num) === num);
+      if (existIdx !== -1) {
+        state.students[existIdx].name = name;
+        showToast(`${num}번 학생 이름이 '${name}'(으)로 업데이트되었습니다.`);
+      } else {
+        state.students.push({
+          id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          num,
+          name
+        });
+        showToast(`${num}번 ${name} 학생이 추가되었습니다.`);
+      }
+
+      numEl.value = num + 1;
+      nameEl.value = '';
+      nameEl.focus();
       saveToStorage();
       renderRoster();
-      syncStudentSelectors();
+    }
+
+    function deleteStudent(id) {
+      state.students = state.students.filter(s => s.id !== id);
+      saveToStorage();
+      renderRoster();
       showToast('학생이 명렬표에서 삭제되었습니다.', 'info');
     }
 
@@ -822,40 +1035,50 @@
         '등록된 모든 학생 명단을 삭제하시겠습니까?',
         () => {
           state.students = [];
-          state.attForm.studentId = null;
           saveToStorage();
           renderRoster();
-          syncStudentSelectors();
-          showToast('명렬표를 모두 비웠습니다.', 'info');
+          showToast('명렬표가 모두 비워졌습니다.', 'info');
         }
       );
     }
 
     function loadDemoData() {
-      state.students = DEMO_SAMPLE_STUDENTS.map(s => ({ ...s }));
+      if (!state.classInfo.grade) state.classInfo.grade = '1';
+      if (!state.classInfo.room) state.classInfo.room = '7';
+      document.getElementById('classGrade').value = state.classInfo.grade;
+      document.getElementById('classRoom').value = state.classInfo.room;
+
+      DEMO_SAMPLE_STUDENTS.forEach(demo => {
+        if (!state.students.some(s => Number(s.num) === demo.num)) {
+          state.students.push({ ...demo });
+        }
+      });
+
       saveToStorage();
+      updateHeaderBadge();
       renderRoster();
-      syncStudentSelectors();
-      showToast('샘플 예시 명단(1. 김배곧, 2. 이해솔)을 불러왔습니다.');
+      showToast('샘플 학급(1학년 7반) 및 김배곧·이해솔 학생이 등록되었습니다.');
     }
 
     function downloadSampleExcel() {
-      const ws = XLSX.utils.aoa_to_sheet([
-        ['번호', '이름'],
-        [1, '김배곧'],
-        [2, '이해솔']
-      ]);
+      const sampleRows = [
+        { '번호': 1, '이름': '김배곧' },
+        { '번호': 2, '이름': '이해솔' },
+        { '번호': 3, '이름': '박시흥' }
+      ];
+      const ws = XLSX.utils.json_to_sheet(sampleRows);
+      ws['!cols'] = [{ wch: 10 }, { wch: 18 }];
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, '명렬표');
-      XLSX.writeFile(wb, '배곧해솔중_명렬표_샘플.xlsx');
+      XLSX.utils.book_append_sheet(wb, ws, '학생명렬표');
+      XLSX.writeFile(wb, '배곧해솔중_학생명렬표_샘플.xlsx');
+      showToast('샘플 엑셀 파일이 다운로드되었습니다.');
     }
 
     function handleExcelUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
-
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = function(e) {
         try {
           const data = new Uint8Array(e.target.result);
           const workbook = XLSX.read(data, { type: 'array' });
@@ -866,20 +1089,18 @@
           rows.forEach(row => {
             if (!row || row.length < 2) return;
             const num = parseInt(String(row[0]).replace(/[^0-9]/g, ''), 10);
-            const name = String(row[1] || '').trim();
-            if (num > 0 && name && name !== '이름' && name !== '성명') {
-              const idx = state.students.findIndex(s => s.num === num);
+            const name = String(row[1] ?? '').trim();
+            if (num && num > 0 && name && name !== '이름' && name !== '성명') {
+              const idx = state.students.findIndex(s => Number(s.num) === num);
               if (idx !== -1) state.students[idx].name = name;
-              else state.students.push({ id: 'st_' + Date.now() + '_' + num, num, name });
+              else state.students.push({ id: `st_${Date.now()}_${added}_${Math.random().toString(36).slice(2, 5)}`, num, name });
               added++;
             }
           });
 
-          state.students.sort((a, b) => a.num - b.num);
           saveToStorage();
           renderRoster();
-          syncStudentSelectors();
-          showToast(`엑셀에서 총 ${added}명의 학생을 불러왔습니다.`);
+          showToast(`엑셀에서 ${added}명의 학생 명렬표를 불러왔습니다.`);
         } catch (err) {
           console.error(err);
           showToast('엑셀 파일을 읽는 중 오류가 발생했습니다.', 'error');
@@ -893,103 +1114,92 @@
     function handleBulkPaste() {
       const raw = document.getElementById('bulkPasteText').value.trim();
       if (!raw) {
-        showToast('붙여넣을 명단 텍스트를 입력해 주세요.', 'error');
+        showToast('붙여넣을 명단을 입력해 주세요.', 'error');
         return;
       }
-
       const lines = raw.split(/\r?\n/);
       let count = 0;
       lines.forEach(line => {
-        const match = line.trim().match(/^(\d+)[\s\.\,\-\t]+(.+)$/);
-        if (match) {
-          const num = parseInt(match[1], 10);
-          const name = match[2].trim();
+        const m = line.trim().match(/^(\d+)[\s,.\t-]+(.+)$/);
+        if (m) {
+          const num = parseInt(m[1], 10);
+          const name = m[2].trim();
           if (num > 0 && name) {
-            const idx = state.students.findIndex(s => s.num === num);
+            const idx = state.students.findIndex(s => Number(s.num) === num);
             if (idx !== -1) state.students[idx].name = name;
-            else state.students.push({ id: 'st_' + Date.now() + '_' + num, num, name });
+            else state.students.push({ id: `st_${Date.now()}_${count}_${Math.random().toString(36).slice(2, 5)}`, num, name });
             count++;
           }
         }
       });
-
-      if (count === 0) {
-        showToast('형식(예: 1 김배곧)에 맞는 명단을 찾지 못했습니다.', 'error');
-        return;
-      }
-
-      state.students.sort((a, b) => a.num - b.num);
+      document.getElementById('bulkPasteText').value = '';
       saveToStorage();
       renderRoster();
-      syncStudentSelectors();
-      document.getElementById('bulkPasteText').value = '';
       showToast(`${count}명의 학생 명단이 일괄 등록되었습니다.`);
     }
 
-    function renderRoster() {
-      const grid = document.getElementById('studentRosterGrid');
-      const empty = document.getElementById('emptyRosterState');
-      const badge = document.getElementById('studentCountBadge');
-
-      badge.textContent = `${state.students.length}명`;
-
-      if (state.students.length === 0) {
-        grid.innerHTML = '';
-        empty.classList.remove('hidden');
-        return;
-      }
-
-      empty.classList.add('hidden');
-      grid.innerHTML = state.students.map(s => `
-        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white transition">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center justify-center shrink-0">${s.num}</span>
-            <span class="text-sm font-bold text-slate-800 truncate">${s.name}</span>
-          </div>
-          <button type="button" onclick="deleteStudent('${s.id}')" class="p-1 text-slate-400 hover:text-rose-600 rounded-lg transition" title="삭제">
-            <i data-lucide="x" class="w-4 h-4"></i>
-          </button>
-        </div>
-      `).join('');
-      lucide.createIcons();
-    }
-
-    function syncStudentSelectors() {
-      // 탭 2 학생 선택 버튼
-      const tab2Box = document.getElementById('tab2StudentSelector');
-      if (state.students.length === 0) {
-        tab2Box.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-slate-400">[1. 인적사항]에서 학생 명렬표를 먼저 등록해 주세요.</div>`;
-      } else {
-        if (!state.attForm.studentId || !state.students.some(s => s.id === state.attForm.studentId)) {
-          state.attForm.studentId = state.students[0].id;
+    // =========================================================================
+    // 5. [탭 2] 출결 특이사항 기록 (교시 자동 선택 & '깨끗이')
+    // =========================================================================
+    function renderAttFormUI() {
+      const selBox = document.getElementById('tab2StudentSelector');
+      if (selBox) {
+        if (state.students.length === 0) {
+          selBox.innerHTML = `<div class="col-span-full text-center py-4 text-xs text-slate-500">먼저 [1. 인적사항]에서 학생 명렬표를 등록해 주세요.</div>`;
+        } else {
+          if (!state.attForm.studentId || !state.students.some(s => s.id === state.attForm.studentId)) {
+            state.attForm.studentId = state.students[0].id;
+          }
+          selBox.innerHTML = state.students.map(st => {
+            const active = st.id === state.attForm.studentId;
+            return `
+              <button type="button" onclick="selectAttStudent('${st.id}')"
+                class="px-2.5 py-2 rounded-xl text-xs font-bold border transition text-left truncate ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'}">
+                ${st.num}. ${st.name}
+              </button>
+            `;
+          }).join('');
         }
-        tab2Box.innerHTML = state.students.map(s => {
-          const active = s.id === state.attForm.studentId;
-          return `
-            <button type="button" onclick="selectAttStudent('${s.id}')"
-              class="py-2 px-2.5 rounded-xl text-xs font-bold border transition truncate ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'}">
-              ${s.num}. ${s.name}
-            </button>
-          `;
-        }).join('');
       }
+
+      document.querySelectorAll('.att-type-btn').forEach(btn => {
+        const val = btn.dataset.val;
+        const active = state.attForm.type === val;
+        btn.className = `att-type-btn flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold border transition ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}`;
+        btn.innerHTML = `${TYPE_ICONS[val]}<span>${val}</span>`;
+      });
+
+      document.querySelectorAll('.att-cat-btn').forEach(btn => {
+        const val = btn.dataset.val;
+        const active = state.attForm.reasonCat === val;
+        btn.className = `att-cat-btn flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold border transition ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}`;
+        btn.innerHTML = `${CAT_ICONS[val]}<span>${val}</span>`;
+      });
+
+      document.querySelectorAll('.att-detail-btn').forEach(btn => {
+        const active = state.attForm.detail === btn.dataset.val;
+        btn.className = `att-detail-btn py-2 px-2 rounded-lg text-xs font-bold border transition ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}`;
+      });
+
+      renderPeriodButtons('attPeriodContainer', state.attForm.periods, 'att');
+      updateAttPreview();
     }
 
-    // =========================================================================
-    // 5. 탭 2: 출결 특이사항 로직 (교시 자동 선택 규칙)
-    // =========================================================================
-    function selectAttStudent(stId) {
-      state.attForm.studentId = stId;
-      syncStudentSelectors();
-      updateAttPreview();
+    function selectAttStudent(id) {
+      state.attForm.studentId = id;
+      renderAttFormUI();
     }
 
     function selectAttType(type) {
       state.attForm.type = type;
       if (type === '결석') {
         state.attForm.periods = [...PERIODS];
+      } else if (type === '지각') {
+        state.attForm.periods = ['조회', '1교시'];
+      } else if (type === '조퇴') {
+        state.attForm.periods = ['7교시', '종례'];
       } else {
-        state.attForm.periods = [];
+        state.attForm.periods = ['1교시'];
       }
       renderAttFormUI();
     }
@@ -1004,139 +1214,120 @@
       renderAttFormUI();
     }
 
-    function handlePeriodClick(mode, periodName) {
-      const idx = PERIODS.indexOf(periodName);
-      if (idx === -1) return;
+    function renderPeriodButtons(containerId, selectedList, mode) {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      box.innerHTML = PERIODS.map((p, idx) => {
+        const checked = selectedList.includes(p);
+        return `
+          <button type="button" onclick="handlePeriodClick('${mode}', ${idx})"
+            class="py-2 px-2 rounded-xl text-xs font-bold border transition ${checked ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
+            ${p}
+          </button>
+        `;
+      }).join('');
+    }
 
-      let targetObj = mode === 'att' ? state.attForm : state.editForm;
+    function handlePeriodClick(mode, idx) {
+      let targetObj = mode === 'att' ? state.attForm : mode === 'edit' ? state.editForm : state.wiz;
       const type = targetObj.type;
 
-      if (type === '지각') {
-        // 지각: 조회부터 선택한 교시까지 자동 선택
+      if (type === '결석') {
+        const p = PERIODS[idx];
+        if (targetObj.periods.includes(p)) {
+          targetObj.periods = targetObj.periods.filter(x => x !== p);
+        } else {
+          targetObj.periods = [...targetObj.periods, p].sort((a, b) => PERIODS.indexOf(a) - PERIODS.indexOf(b));
+        }
+      } else if (type === '지각') {
+        // 지각: 조회(0)부터 선택한 교시(idx)까지 자동 선택
         targetObj.periods = PERIODS.slice(0, idx + 1);
       } else if (type === '조퇴') {
-        // 조퇴: 선택한 교시부터 종례까지 자동 선택
+        // 조퇴: 선택한 교시(idx)부터 종례(끝)까지 자동 선택
         targetObj.periods = PERIODS.slice(idx);
       } else {
-        // 결석(수정) 또는 결과: 개별 토글
-        if (targetObj.periods.includes(periodName)) {
-          targetObj.periods = targetObj.periods.filter(p => p !== periodName);
+        // 결과: 클릭한 교시 토글
+        const p = PERIODS[idx];
+        if (targetObj.periods.includes(p)) {
+          targetObj.periods = targetObj.periods.filter(x => x !== p);
         } else {
-          targetObj.periods = PERIODS.filter(p => targetObj.periods.includes(p) || p === periodName);
+          targetObj.periods = [...targetObj.periods, p].sort((a, b) => PERIODS.indexOf(a) - PERIODS.indexOf(b));
         }
       }
 
       if (mode === 'att') renderAttFormUI();
-      else if (mode === 'edit') renderEditModalPeriods();
+      else if (mode === 'edit') renderPeriodButtons('editPeriodContainer', state.editForm.periods, 'edit');
+      else renderWizard();
     }
 
-    function clearPeriods(targetMode) {
-      if (targetMode === 'att') {
+    function clearPeriods(mode) {
+      if (mode === 'att') {
         state.attForm.periods = [];
         renderAttFormUI();
-      } else if (targetMode === 'edit') {
+      } else if (mode === 'edit') {
         state.editForm.periods = [];
-        renderEditModalPeriods();
+        renderPeriodButtons('editPeriodContainer', state.editForm.periods, 'edit');
+      } else {
+        state.wiz.periods = [];
+        renderWizard();
       }
-    }
-
-    function renderAttFormUI() {
-      // 유형 버튼 (아이콘 포함)
-      document.querySelectorAll('.att-type-btn').forEach(btn => {
-        const val = btn.dataset.val;
-        const active = val === state.attForm.type;
-        btn.innerHTML = `${TYPE_ICONS[val]}<span>${val}</span>`;
-        btn.className = `att-type-btn py-2.5 px-3 rounded-xl text-sm font-bold border transition flex items-center justify-center gap-1.5 ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs' : 'border-slate-300 bg-white text-slate-700 hover:border-emerald-400'}`;
-      });
-      // 사유 버튼 (아이콘 포함)
-      document.querySelectorAll('.att-cat-btn').forEach(btn => {
-        const val = btn.dataset.val;
-        const active = val === state.attForm.reasonCat;
-        btn.innerHTML = `${CAT_ICONS[val]}<span>${val}</span>`;
-        btn.className = `att-cat-btn py-2.5 px-3 rounded-xl text-sm font-bold border transition flex items-center justify-center gap-1.5 ${active ? 'bg-slate-800 text-white border-slate-800 shadow-2xs' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'}`;
-      });
-      // 상세 버튼
-      document.querySelectorAll('.att-detail-btn').forEach(btn => {
-        const active = btn.dataset.val === state.attForm.detail;
-        btn.className = `att-detail-btn py-2 px-2 rounded-lg text-xs font-semibold border transition ${active ? 'bg-emerald-700 text-white border-emerald-700' : 'border-slate-300 bg-white text-slate-700 hover:border-emerald-400'}`;
-      });
-
-      // 교시 버튼 렌더링
-      const pContainer = document.getElementById('attPeriodContainer');
-      pContainer.innerHTML = PERIODS.map(p => {
-        const checked = state.attForm.periods.includes(p);
-        return `
-          <button type="button" onclick="handlePeriodClick('att', '${p}')"
-            class="py-2.5 px-2 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1 ${checked ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs' : 'bg-white text-slate-600 border-slate-300 hover:border-emerald-400'}">
-            <span>${p}</span>
-          </button>
-        `;
-      }).join('');
-
-      updateAttPreview();
     }
 
     function updateAttPreview() {
       const box = document.getElementById('attSelectedPreview');
+      if (!box) return;
       const st = state.students.find(s => s.id === state.attForm.studentId);
+      const dateVal = document.getElementById('attDate')?.value || state.attForm.date;
       if (!st) {
-        box.textContent = '등록된 학생이 없습니다. [1. 인적사항]에서 명렬표를 추가해 주세요.';
+        box.textContent = '학생을 선택해 주세요.';
         return;
       }
-      const pText = state.attForm.periods.length === PERIODS.length
-        ? '전체 교시(조회~종례)'
-        : state.attForm.periods.length > 0
-        ? state.attForm.periods.join(', ')
-        : '교시 미선택';
-      box.innerHTML = `<strong>${st.num}. ${st.name}</strong> · ${formatKoreanDate(state.attForm.date)} · <span class="underline">${state.attForm.reasonCat} ${state.attForm.type}</span> (${pText})`;
+      const pTxt = state.attForm.periods.length === PERIODS.length
+        ? '전일(조회~종례)'
+        : state.attForm.periods.join(', ') || '교시 미선택';
+      box.innerHTML = `<strong>${st.num}번 ${st.name}</strong> · ${formatKoreanDate(dateVal)} · <span class="text-emerald-700 font-bold">${state.attForm.reasonCat} ${state.attForm.type}(${state.attForm.detail})</span> [${pTxt}]`;
     }
 
     function saveAttendanceRecord() {
       const st = state.students.find(s => s.id === state.attForm.studentId);
       if (!st) {
-        showToast('학생을 먼저 선택해 주세요.', 'error');
+        showToast('먼저 학생을 선택해 주세요.', 'error');
         return;
       }
-      const date = document.getElementById('attDate').value;
-      if (!date) {
+      const dateVal = document.getElementById('attDate').value;
+      if (!dateVal) {
         showToast('날짜를 선택해 주세요.', 'error');
         return;
       }
-      if (state.attForm.periods.length === 0) {
-        showToast('최소 1개 이상의 교시를 선택해 주세요.', 'error');
-        return;
-      }
-
       const reasonText = document.getElementById('attReasonText').value.trim();
-      const newRecord = {
-        id: 'rec_' + Date.now(),
+
+      const rec = {
+        id: `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         studentId: st.id,
         studentNum: st.num,
         studentName: st.name,
-        date: date,
+        date: dateVal,
         type: state.attForm.type,
         reasonCat: state.attForm.reasonCat,
         detail: state.attForm.detail,
         periods: [...state.attForm.periods],
-        reasonText: reasonText || '(사유 미입력)',
-        docSubmitted: false,
-        createdAt: new Date().toISOString()
+        reasonText,
+        docSubmitted: false
       };
 
-      state.records.push(newRecord);
-      saveToStorage();
-
-      state.selectedCalDate = date;
-      const [y, m] = date.split('-');
-      state.calYear = parseInt(y, 10);
-      state.calMonth = parseInt(m, 10) - 1;
+      state.records.unshift(rec);
+      state.selectedCalDate = dateVal;
+      const [y, m] = dateVal.split('-');
+      state.calYear = Number(y);
+      state.calMonth = Number(m) - 1;
 
       document.getElementById('attReasonText').value = '';
-      showToast(`${st.num}. ${st.name} 학생의 출결 특이사항이 저장되었습니다.`);
+      saveToStorage();
+      showToast(`${st.num}번 ${st.name} 학생의 출결 특이사항이 기록되었습니다.`);
     }
 
     // =========================================================================
-    // 6. 탭 3: 기록 조회 (달력 + 빨간 점 + 연속 비율 초록색 원호 + 수정/삭제)
+    // 6. [탭 3] 기록 조회 (달력 + 빨간 점 + 서류 제출 비율 SVG 원호 + 수정/삭제)
     // =========================================================================
     function changeCalendarMonth(delta) {
       state.calMonth += delta;
@@ -1151,154 +1342,133 @@
     }
 
     function goCalendarToday() {
-      const today = new Date();
-      state.calYear = today.getFullYear();
-      state.calMonth = today.getMonth();
-      state.selectedCalDate = getTodayStr();
+      const today = getTodayStr();
+      state.selectedCalDate = today;
+      const [y, m] = today.split('-');
+      state.calYear = Number(y);
+      state.calMonth = Number(m) - 1;
       renderCalendar();
-      renderDayRecords();
     }
 
     function selectCalendarDate(dateStr) {
       state.selectedCalDate = dateStr;
       renderCalendar();
-      renderDayRecords();
     }
 
     function renderCalendar() {
-      const title = document.getElementById('calendarMonthTitle');
-      title.textContent = `${state.calYear}년 ${state.calMonth + 1}월`;
+      const titleEl = document.getElementById('calendarMonthTitle');
+      const gridEl = document.getElementById('calendarGrid');
+      if (!titleEl || !gridEl) return;
 
-      const grid = document.getElementById('calendarGrid');
+      titleEl.textContent = `${state.calYear}년 ${state.calMonth + 1}월`;
+
       const firstDay = new Date(state.calYear, state.calMonth, 1).getDay();
       const lastDate = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+      const circumference = 2 * Math.PI * 14; // r = 14 -> 약 87.96
 
-      let cellsHtml = '';
+      let html = '';
       for (let i = 0; i < firstDay; i++) {
-        cellsHtml += `<div class="h-16 sm:h-20 rounded-xl bg-slate-50/40"></div>`;
+        html += `<div class="h-14 sm:h-16 rounded-xl bg-slate-50/50"></div>`;
       }
 
-      const radius = 15;
-      const circumference = 2 * Math.PI * radius; // 약 94.25
-
       for (let day = 1; day <= lastDate; day++) {
-        const mStr = String(state.calMonth + 1).padStart(2, '0');
-        const dStr = String(day).padStart(2, '0');
-        const dateStr = `${state.calYear}-${mStr}-${dStr}`;
-        const isSelected = state.selectedCalDate === dateStr;
-        const dayOfWeek = (firstDay + day - 1) % 7;
-
-        const dayRecords = state.records.filter(r => r.date === dateStr);
-        const total = dayRecords.length;
-        const submittedCount = dayRecords.filter(r => r.docSubmitted).length;
-        // 정확한 제출 비율 (예: 1/4 = 0.25, 1/3 = 0.3333, 2/3 = 0.6667, 1/1 = 1.0)
-        const ratio = total > 0 ? submittedCount / total : 0;
+        const dateStr = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayRecs = state.records.filter(r => r.date === dateStr);
+        const total = dayRecs.length;
+        const submitted = dayRecs.filter(r => r.docSubmitted).length;
+        const ratio = total > 0 ? submitted / total : 0;
         const dashOffset = circumference * (1 - ratio);
 
-        const textColor = dayOfWeek === 0 ? 'text-rose-600' : dayOfWeek === 6 ? 'text-blue-600' : 'text-slate-800';
+        const isSelected = state.selectedCalDate === dateStr;
+        const dow = (firstDay + day - 1) % 7;
+        const numColor = dow === 0 ? 'text-rose-600' : dow === 6 ? 'text-blue-600' : 'text-slate-800';
 
-        cellsHtml += `
+        html += `
           <button type="button" onclick="selectCalendarDate('${dateStr}')"
-            class="h-16 sm:h-20 rounded-xl border flex flex-col items-center justify-center relative transition ${isSelected ? 'border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-500/30' : 'border-slate-200/80 bg-white hover:border-emerald-300 hover:bg-slate-50'}">
-            
-            <!-- 숫자 + 정확한 비율(%)만큼 채워지는 초록색 원형 프로그레스 SVG -->
-            <div class="relative w-9 h-9 flex items-center justify-center">
+            class="h-14 sm:h-16 rounded-xl border flex flex-col items-center justify-center relative transition ${isSelected ? 'border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-500/30' : 'border-slate-200 bg-white hover:bg-slate-50'}">
+            <div class="relative w-8 h-8 flex items-center justify-center">
               ${total > 0 && ratio > 0 ? `
-                <svg class="absolute inset-0 w-9 h-9 -rotate-90" viewBox="0 0 36 36">
-                  <circle cx="18" cy="18" r="${radius}" fill="none" stroke="#dcfce7" stroke-width="2.8"></circle>
-                  <circle cx="18" cy="18" r="${radius}" fill="none" stroke="#16a34a" stroke-width="2.8"
-                    stroke-linecap="round"
-                    stroke-dasharray="${circumference}"
-                    stroke-dashoffset="${dashOffset}"></circle>
+                <svg class="absolute inset-0 w-8 h-8 -rotate-90" viewBox="0 0 32 32">
+                  <circle cx="16" cy="16" r="14" fill="none" stroke="#dcfce7" stroke-width="2.6"></circle>
+                  <circle cx="16" cy="16" r="14" fill="none" stroke="#16a34a" stroke-width="2.6"
+                    stroke-dasharray="${circumference.toFixed(2)}"
+                    stroke-dashoffset="${dashOffset.toFixed(2)}"
+                    stroke-linecap="round"></circle>
                 </svg>
               ` : ''}
-              <span class="text-xs sm:text-sm font-bold ${textColor} z-10">${day}</span>
+              <span class="text-xs sm:text-sm font-bold ${numColor} relative z-10">${day}</span>
             </div>
-
-            <!-- 출결 특이사항이 있는 날짜에는 숫자 아래 빨간 점 표시 (서류 완료 여부와 관계없이 유지) -->
-            <div class="h-2.5 flex items-center justify-center mt-0.5">
-              ${total > 0 ? `<span class="w-2 h-2 rounded-full bg-rose-500 inline-block shadow-2xs"></span>` : ''}
+            <div class="h-2 flex items-center justify-center mt-0.5">
+              ${total > 0 ? `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>` : ''}
             </div>
           </button>
         `;
       }
 
-      grid.innerHTML = cellsHtml;
+      gridEl.innerHTML = html;
+      renderDayRecords();
     }
 
     function renderDayRecords() {
-      const header = document.getElementById('selectedDateHeader');
-      const completeBadge = document.getElementById('dayDocCompleteBadge');
+      const headerEl = document.getElementById('selectedDateHeader');
+      const badgeEl = document.getElementById('dayDocCompleteBadge');
       const container = document.getElementById('dayRecordsContainer');
+      if (!headerEl || !container) return;
 
-      const dayRecords = state.records.filter(r => r.date === state.selectedCalDate);
-      header.textContent = `${formatKoreanDate(state.selectedCalDate)}(${dayRecords.length}건)`;
+      const dayRecs = state.records.filter(r => r.date === state.selectedCalDate);
+      headerEl.textContent = `${formatKoreanDate(state.selectedCalDate)}(${dayRecs.length}건)`;
 
-      if (dayRecords.length > 0 && dayRecords.every(r => r.docSubmitted)) {
-        completeBadge.classList.remove('hidden');
+      if (dayRecs.length > 0 && dayRecs.every(r => r.docSubmitted)) {
+        badgeEl.classList.remove('hidden');
       } else {
-        completeBadge.classList.add('hidden');
+        badgeEl.classList.add('hidden');
       }
 
-      if (dayRecords.length === 0) {
+      if (dayRecs.length === 0) {
         container.innerHTML = `
           <div class="py-16 text-center text-slate-400">
-            <i data-lucide="calendar-off" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
-            <p class="text-sm font-medium text-slate-500">이 날짜에 기록된 출결 특이사항이 없습니다.</p>
-            <p class="text-xs mt-1">[2. 출결 특이사항] 탭에서 기록을 추가할 수 있습니다.</p>
+            <i data-lucide="calendar" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+            <p class="text-sm font-medium text-slate-500">해당 날짜에 기록된 출결 특이사항이 없습니다.</p>
           </div>
         `;
         lucide.createIcons();
         return;
       }
 
-      container.innerHTML = dayRecords.map(r => {
-        const typeColor = r.type === '결석'
-          ? 'bg-rose-100 text-rose-700 border-rose-200'
-          : r.type === '지각'
-          ? 'bg-amber-100 text-amber-800 border-amber-200'
-          : r.type === '조퇴'
-          ? 'bg-orange-100 text-orange-700 border-orange-200'
-          : 'bg-purple-100 text-purple-700 border-purple-200';
-
-        const periodStr = r.periods.length === PERIODS.length ? '전체(조회~종례)' : r.periods.join(', ');
-
+      container.innerHTML = dayRecs.map(r => {
+        const pTxt = r.periods.length === PERIODS.length ? '전체 교시' : (r.periods.join(', ') || '교시 미지정');
         return `
-          <div class="p-4 rounded-xl border ${r.docSubmitted ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200 bg-slate-50/60'} space-y-3 transition">
+          <div class="p-4 rounded-xl border ${r.docSubmitted ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-slate-50/70'} space-y-2.5">
             <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-sm font-bold text-slate-900">${r.studentNum}. ${r.studentName}</span>
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold border ${typeColor}">
-                    ${TYPE_ICONS[r.type] || ''}
-                    <span>${r.reasonCat} ${r.type}</span>
-                  </span>
-                  ${r.detail ? `<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-600">${r.detail}</span>` : ''}
-                </div>
-                <div class="text-xs text-slate-500 mt-1">교시: ${periodStr}</div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-lg bg-slate-800 text-white text-xs font-bold">${r.studentNum}번 ${r.studentName}</span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-800">
+                  ${CAT_ICONS[r.reasonCat] || ''} ${r.reasonCat} ${r.type}
+                </span>
+                <span class="text-[11px] font-semibold text-slate-500">(${r.detail})</span>
               </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="openEditModal('${r.id}')" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-700">수정</button>
+                <button type="button" onclick="deleteRecord('${r.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-600">삭제</button>
+              </div>
+            </div>
 
-              <!-- 서류제출 체크란 -->
-              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border ${r.docSubmitted ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'} cursor-pointer text-xs font-bold shrink-0 transition">
-                <input type="checkbox" ${r.docSubmitted ? 'checked' : ''} onchange="toggleDocSubmitted('${r.id}')" class="rounded text-emerald-600 focus:ring-0" />
-                <span>서류제출</span>
+            <div class="text-xs text-slate-600 space-y-1">
+              <div><span class="font-bold text-slate-700">교시:</span> ${pTxt}</div>
+              <div><span class="font-bold text-slate-700">사유:</span> ${r.reasonText || '(미입력)'}</div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between">
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input type="checkbox" ${r.docSubmitted ? 'checked' : ''} onchange="toggleRecordDocSubmitted('${r.id}')"
+                  class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500" />
+                <span class="text-xs font-bold ${r.docSubmitted ? 'text-emerald-700' : 'text-slate-600'}">
+                  ${r.docSubmitted ? '증빙 서류 제출 완료' : '서류 제출 체크'}
+                </span>
               </label>
-            </div>
-
-            <!-- 사유 내용 -->
-            <div class="bg-white rounded-lg px-3 py-2 border border-slate-200/80 text-xs text-slate-700">
-              <span class="font-bold text-slate-500 mr-1.5">사유:</span>${r.reasonText}
-            </div>
-
-            <!-- 수정 / 삭제 버튼 -->
-            <div class="flex items-center justify-end gap-2 pt-1">
-              <button type="button" onclick="openEditRecordModal('${r.id}')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-slate-200 text-xs font-bold transition">
-                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                <span>수정</span>
-              </button>
-              <button type="button" onclick="confirmDeleteRecord('${r.id}')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 text-xs font-bold transition">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                <span>삭제</span>
+              <button type="button" onclick="loadRecordIntoWizard('${r.id}'); switchTab('tab4');"
+                class="text-[11px] font-bold text-emerald-700 hover:underline">
+                이 기록으로 서류 작성 →
               </button>
             </div>
           </div>
@@ -1307,55 +1477,53 @@
       lucide.createIcons();
     }
 
-    function toggleDocSubmitted(recId) {
-      const idx = state.records.findIndex(r => r.id === recId);
-      if (idx === -1) return;
-      state.records[idx].docSubmitted = !state.records[idx].docSubmitted;
+    function toggleRecordDocSubmitted(id) {
+      const rec = state.records.find(r => r.id === id);
+      if (!rec) return;
+      rec.docSubmitted = !rec.docSubmitted;
       saveToStorage();
       renderCalendar();
-      renderDayRecords();
     }
 
-    function confirmDeleteRecord(recId) {
-      openConfirmDialog(
-        '출결 특이사항 삭제',
-        '선택한 출결 특이사항 기록을 삭제하시겠습니까?',
-        () => {
-          state.records = state.records.filter(r => r.id !== recId);
-          saveToStorage();
-          renderCalendar();
-          renderDayRecords();
-          showToast('출결 기록이 삭제되었습니다.', 'info');
-        }
-      );
+    function deleteRecord(id) {
+      openConfirmDialog('출결 기록 삭제', '선택한 출결 특이사항 기록을 삭제하시겠습니까?', () => {
+        state.records = state.records.filter(r => r.id !== id);
+        saveToStorage();
+        renderCalendar();
+        showToast('출결 기록이 삭제되었습니다.', 'info');
+      });
     }
 
-    // 기록 수정 모달 제어
-    function openEditRecordModal(recId) {
-      const rec = state.records.find(r => r.id === recId);
+    function confirmClearAllRecords() {
+      if (state.records.length === 0) return;
+      openConfirmDialog('출결 특이사항 목록 전체 비우기', '저장된 모든 출결 특이사항 기록을 삭제하시겠습니까?', () => {
+        state.records = [];
+        saveToStorage();
+        renderCalendar();
+        showToast('전체 출결 특이사항 목록이 비워졌습니다.', 'info');
+      });
+    }
+
+    function openEditModal(id) {
+      const rec = state.records.find(r => r.id === id);
       if (!rec) return;
-
-      state.editingRecordId = recId;
+      state.editingRecordId = id;
       state.editForm = {
         type: rec.type,
         reasonCat: rec.reasonCat,
-        detail: rec.detail || '질병',
+        detail: rec.detail,
         periods: [...rec.periods]
       };
 
-      const stSelect = document.getElementById('editRecStudent');
-      stSelect.innerHTML = state.students.map(s =>
-        `<option value="${s.id}" ${s.id === rec.studentId ? 'selected' : ''}>${s.num}. ${s.name}</option>`
-      ).join('');
-
+      const sel = document.getElementById('editRecStudent');
+      sel.innerHTML = state.students.map(s => `<option value="${s.id}" ${s.id === rec.studentId ? 'selected' : ''}>${s.num}번 ${s.name}</option>`).join('');
       document.getElementById('editRecDate').value = rec.date;
-      document.getElementById('editRecReason').value = rec.reasonText === '(사유 미입력)' ? '' : rec.reasonText;
+      document.getElementById('editRecReason').value = rec.reasonText || '';
 
-      renderEditModalUI();
+      refreshEditModalUI();
       const modal = document.getElementById('editRecordModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      lucide.createIcons();
     }
 
     function closeEditModal() {
@@ -1365,90 +1533,1061 @@
       state.editingRecordId = null;
     }
 
+    function refreshEditModalUI() {
+      document.querySelectorAll('.edit-type-btn').forEach(btn => {
+        const val = btn.dataset.val;
+        const active = state.editForm.type === val;
+        btn.className = `edit-type-btn flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-xs font-bold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-200'}`;
+        btn.innerHTML = `${TYPE_ICONS[val]}<span>${val}</span>`;
+      });
+      document.querySelectorAll('.edit-cat-btn').forEach(btn => {
+        const val = btn.dataset.val;
+        const active = state.editForm.reasonCat === val;
+        btn.className = `edit-cat-btn flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-xs font-bold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-200'}`;
+        btn.innerHTML = `${CAT_ICONS[val]}<span>${val}</span>`;
+      });
+      document.querySelectorAll('.edit-detail-btn').forEach(btn => {
+        const active = state.editForm.detail === btn.dataset.val;
+        btn.className = `edit-detail-btn py-1 rounded-md text-[11px] font-bold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-200'}`;
+      });
+      renderPeriodButtons('editPeriodContainer', state.editForm.periods, 'edit');
+    }
+
     function selectEditType(val) {
       state.editForm.type = val;
       if (val === '결석') state.editForm.periods = [...PERIODS];
-      else state.editForm.periods = [];
-      renderEditModalUI();
+      else if (val === '지각') state.editForm.periods = ['조회', '1교시'];
+      else if (val === '조퇴') state.editForm.periods = ['7교시', '종례'];
+      else state.editForm.periods = ['1교시'];
+      refreshEditModalUI();
     }
 
     function selectEditCat(val) {
       state.editForm.reasonCat = val;
-      renderEditModalUI();
+      refreshEditModalUI();
     }
 
     function selectEditDetail(val) {
       state.editForm.detail = val;
-      renderEditModalUI();
+      refreshEditModalUI();
     }
 
-    function renderEditModalUI() {
-      document.querySelectorAll('.edit-type-btn').forEach(b => {
-        const val = b.dataset.val;
-        const active = val === state.editForm.type;
-        b.innerHTML = `${TYPE_ICONS[val]}<span>${val}</span>`;
-        b.className = `edit-type-btn py-1.5 rounded-lg text-xs font-bold border transition flex items-center justify-center gap-1 ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'}`;
-      });
-      document.querySelectorAll('.edit-cat-btn').forEach(b => {
-        const val = b.dataset.val;
-        const active = val === state.editForm.reasonCat;
-        b.innerHTML = `${CAT_ICONS[val]}<span>${val}</span>`;
-        b.className = `edit-cat-btn py-1.5 rounded-lg text-xs font-bold border transition flex items-center justify-center gap-1 ${active ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-700 border-slate-300'}`;
-      });
-      document.querySelectorAll('.edit-detail-btn').forEach(b => {
-        const active = b.dataset.val === state.editForm.detail;
-        b.className = `edit-detail-btn py-1 rounded-md text-[11px] font-semibold border transition ${active ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-700 border-slate-300'}`;
-      });
-      renderEditModalPeriods();
+    function saveEditedRecord() {
+      const rec = state.records.find(r => r.id === state.editingRecordId);
+      if (!rec) return;
+      const stId = document.getElementById('editRecStudent').value;
+      const st = state.students.find(s => s.id === stId);
+      if (st) {
+        rec.studentId = st.id;
+        rec.studentNum = st.num;
+        rec.studentName = st.name;
+      }
+      rec.date = document.getElementById('editRecDate').value;
+      rec.type = state.editForm.type;
+      rec.reasonCat = state.editForm.reasonCat;
+      rec.detail = state.editForm.detail;
+      rec.periods = [...state.editForm.periods];
+      rec.reasonText = document.getElementById('editRecReason').value.trim();
+
+      state.selectedCalDate = rec.date;
+      saveToStorage();
+      closeEditModal();
+      renderCalendar();
+      showToast('출결 기록이 수정되었습니다.');
     }
 
-    function renderEditModalPeriods() {
-      const container = document.getElementById('editPeriodContainer');
-      container.innerHTML = PERIODS.map(p => {
-        const checked = state.editForm.periods.includes(p);
+    // =========================================================================
+    // 7. [탭 4] 출결 서류 작성 (연동 바 + 7단계 순차 마법사 + 목록 관리)
+    // =========================================================================
+    function renderLinkedRecordsBar() {
+      const bar = document.getElementById('wizLinkedRecordsBar');
+      if (!bar) return;
+      if (state.records.length === 0) {
+        bar.innerHTML = `<span class="text-[11px] text-emerald-700/80 py-1">아직 [2. 출결 특이사항]에 기록된 내역이 없습니다. 수동 작성을 이용하거나 특이사항을 먼저 기록하세요.</span>`;
+        return;
+      }
+      bar.innerHTML = state.records.slice(0, 15).map(r => {
+        const selected = state.wiz.linkedRecordId === r.id;
+        const [, m, d] = r.date.split('-');
         return `
-          <button type="button" onclick="handlePeriodClick('edit', '${p}')"
-            class="py-1.5 px-2 rounded-lg text-xs font-bold border transition ${checked ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-300'}">
-            ${p}
+          <button type="button" onclick="loadRecordIntoWizard('${r.id}')"
+            class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${selected ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs' : 'bg-white text-slate-700 border-emerald-200 hover:bg-emerald-100/70'}">
+            <span>${Number(m)}/${Number(d)}</span>
+            <span>${r.studentNum}.${r.studentName}</span>
+            <span class="opacity-80">(${r.reasonCat}${r.type})</span>
           </button>
         `;
       }).join('');
     }
 
-    function saveEditedRecord() {
-      const idx = state.records.findIndex(r => r.id === state.editingRecordId);
-      if (idx === -1) return;
+    function loadRecordIntoWizard(recId) {
+      const r = state.records.find(item => item.id === recId);
+      if (!r) return;
+      state.wiz.linkedRecordId = r.id;
+      state.wiz.editingDocId = null;
+      state.wiz.studentId = r.studentId;
+      state.wiz.type = r.type;
+      state.wiz.reasonCat = r.reasonCat;
+      state.wiz.startDate = r.date;
+      state.wiz.endDate = r.date;
+      state.wiz.days = 1;
+      state.wiz.periods = [...r.periods];
+      state.wiz.reasonText = r.reasonText || '';
+      state.wiz.needReport = (r.type === '결석' || state.wiz.isExamPeriod);
+      state.wiz.currentStep = 1;
+      state.wiz.maxUnlockedStep = 1;
 
-      const stId = document.getElementById('editRecStudent').value;
-      const st = state.students.find(s => s.id === stId);
-      const date = document.getElementById('editRecDate').value;
-      const reason = document.getElementById('editRecReason').value.trim();
+      renderWizard();
+      showToast(`${r.studentNum}번 ${r.studentName} 학생의 출결 특이사항을 불러왔습니다. '다음 단계'를 눌러 확인하세요.`);
+    }
 
-      if (!st || !date || state.editForm.periods.length === 0) {
-        showToast('학생, 날짜, 교시를 모두 확인해 주세요.', 'error');
+    function resetWizardManual() {
+      state.wiz.linkedRecordId = null;
+      state.wiz.editingDocId = null;
+      state.wiz.currentStep = 1;
+      state.wiz.maxUnlockedStep = 1;
+      state.wiz.reasonText = '';
+      state.wiz.isExamPeriod = false;
+      renderWizard();
+      showToast('처음부터 수동 작성 모드로 초기화되었습니다.', 'info');
+    }
+
+    function jumpWizStep(stepNum) {
+      if (stepNum <= state.wiz.maxUnlockedStep) {
+        state.wiz.currentStep = stepNum;
+        renderWizard();
+      }
+    }
+
+    function prevWizStep() {
+      if (state.wiz.currentStep > 1) {
+        state.wiz.currentStep--;
+        renderWizard();
+      }
+    }
+
+    function nextWizStep() {
+      const step = state.wiz.currentStep;
+
+      if (step === 1) {
+        if (!state.classInfo.grade || !state.classInfo.room) {
+          showToast('먼저 [1. 인적사항]에서 학년과 반을 저장해 주세요.', 'error');
+          return;
+        }
+        if (!state.wiz.studentId) {
+          showToast('대상 학생을 선택해 주세요.', 'error');
+          return;
+        }
+      } else if (step === 4) {
+        if (!state.wiz.startDate) {
+          showToast('날짜를 선택해 주세요.', 'error');
+          return;
+        }
+        if (state.wiz.type === '결석' && (!state.wiz.endDate || Number(state.wiz.days) < 1)) {
+          showToast('결석 종료일과 총 일수를 입력해 주세요.', 'error');
+          return;
+        }
+        state.wiz.needReport = (state.wiz.type === '결석' || state.wiz.isExamPeriod);
+      } else if (step === 5) {
+        if (!state.wiz.reasonText.trim()) {
+          showToast('구체적 사유를 입력해 주세요.', 'error');
+          return;
+        }
+      } else if (step === 6) {
+        if (state.wiz.evidenceType === '기타' && !state.wiz.customEvidence.trim()) {
+          showToast('기타 증빙서류 이름을 입력해 주세요.', 'error');
+          return;
+        }
+      } else if (step === 7) {
+        submitWizardDoc();
         return;
       }
 
-      state.records[idx] = {
-        ...state.records[idx],
+      state.wiz.currentStep = step + 1;
+      if (state.wiz.currentStep > state.wiz.maxUnlockedStep) {
+        state.wiz.maxUnlockedStep = state.wiz.currentStep;
+      }
+      renderWizard();
+    }
+
+    function renderWizard() {
+      renderLinkedRecordsBar();
+
+      const indBox = document.getElementById('wizStepIndicator');
+      const bodyBox = document.getElementById('wizStepBody');
+      const prevBtn = document.getElementById('wizPrevBtn');
+      const nextBtn = document.getElementById('wizNextBtn');
+      if (!indBox || !bodyBox) return;
+
+      const cur = state.wiz.currentStep;
+      const maxU = state.wiz.maxUnlockedStep;
+
+      indBox.innerHTML = WIZ_STEPS.map(s => {
+        const isCurrent = s.num === cur;
+        const isUnlocked = s.num <= maxU;
+        return `
+          <button type="button" onclick="jumpWizStep(${s.num})" ${!isUnlocked ? 'disabled' : ''}
+            class="py-2 px-1 rounded-xl text-center border transition ${isCurrent ? 'bg-emerald-600 text-white border-emerald-600 font-bold shadow-2xs' : isUnlocked ? 'bg-emerald-50 text-emerald-800 border-emerald-200 font-semibold hover:bg-emerald-100' : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'}">
+            <div class="text-[10px] opacity-80">${s.num}단계</div>
+            <div class="text-[11px] truncate">${s.title}</div>
+          </button>
+        `;
+      }).join('');
+
+      prevBtn.style.visibility = cur === 1 ? 'hidden' : 'visible';
+      nextBtn.textContent = cur === 7 ? (state.wiz.editingDocId ? '수정 완료 ✓' : '목록에 추가 ✓') : '다음 단계 →';
+
+      if (cur === 1) {
+        if (state.students.length === 0) {
+          bodyBox.innerHTML = `<div class="py-12 text-center text-sm text-slate-500">먼저 [1. 인적사항] 탭에서 학생 명렬표를 등록해 주세요.</div>`;
+          return;
+        }
+        if (!state.wiz.studentId || !state.students.some(s => s.id === state.wiz.studentId)) {
+          state.wiz.studentId = state.students[0].id;
+        }
+        bodyBox.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">1단계. 서류를 작성할 학생을 선택하세요</h3>
+              <span class="text-xs font-bold text-emerald-700">${state.classInfo.grade || '-'}학년 ${state.classInfo.room || '-'}반</span>
+            </div>
+            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 max-h-60 overflow-y-auto p-1">
+              ${state.students.map(st => {
+                const active = st.id === state.wiz.studentId;
+                return `
+                  <button type="button" onclick="state.wiz.studentId='${st.id}'; renderWizard();"
+                    class="py-2.5 px-3 rounded-xl text-xs font-bold border transition text-left truncate ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'}">
+                    ${st.num}. ${st.name}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else if (cur === 2) {
+        bodyBox.innerHTML = `
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">2단계. 출결 유형을 선택하세요</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${['결석', '지각', '조퇴', '결과'].map(t => {
+                const active = state.wiz.type === t;
+                return `
+                  <button type="button" onclick="selectWizType('${t}')"
+                    class="p-4 rounded-2xl border text-left transition flex items-start gap-3 ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-300'}">
+                    ${TYPE_ICONS[t]}
+                    <div>
+                      <div class="text-sm font-bold">${t}</div>
+                      <div class="text-xs mt-0.5 ${active ? 'text-emerald-100' : 'text-slate-500'}">${TYPE_DESCRIPTIONS[t]}</div>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else if (cur === 3) {
+        bodyBox.innerHTML = `
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">3단계. 출결 사유 구분을 선택하세요</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${['질병', '인정', '미인정', '기타'].map(c => {
+                const active = state.wiz.reasonCat === c;
+                return `
+                  <button type="button" onclick="state.wiz.reasonCat='${c}'; state.wiz.maxUnlockedStep=3; renderWizard();"
+                    class="p-4 rounded-2xl border text-left transition flex items-start gap-3 ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-300'}">
+                    ${CAT_ICONS[c]}
+                    <div>
+                      <div class="text-sm font-bold">${c}</div>
+                      <div class="text-xs mt-0.5 ${active ? 'text-emerald-100' : 'text-slate-500'}">${CAT_DESCRIPTIONS[c]}</div>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else if (cur === 4) {
+        const isAbs = state.wiz.type === '결석';
+        bodyBox.innerHTML = `
+          <div class="space-y-4">
+            <h3 class="text-sm font-bold text-slate-900">4단계. 언제 ${state.wiz.type}했나요?</h3>
+            ${isAbs ? `
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">시작 날짜</label>
+                  <input type="date" value="${state.wiz.startDate}" onchange="state.wiz.startDate=this.value; autoCalcWizDays();" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold bg-white" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">종료 날짜</label>
+                  <input type="date" value="${state.wiz.endDate}" onchange="state.wiz.endDate=this.value; autoCalcWizDays();" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold bg-white" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">총 일수 (수동 입력 가능)</label>
+                  <input type="number" min="1" max="60" value="${state.wiz.days}" oninput="state.wiz.days=Number(this.value)||1;" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold bg-white" />
+                </div>
+              </div>
+            ` : `
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">${state.wiz.type} 날짜</label>
+                  <input type="date" value="${state.wiz.startDate}" onchange="state.wiz.startDate=this.value; state.wiz.endDate=this.value;" class="w-full sm:w-64 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold bg-white" />
+                </div>
+                <div class="bg-white p-3.5 rounded-xl border border-slate-200">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-slate-700">교시(결석은 전체, 지각은 이전, 조퇴는 이후 자동클릭)</span>
+                    <button type="button" onclick="clearPeriods('wiz')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-xs font-bold text-slate-700 hover:text-rose-600">깨끗이</button>
+                  </div>
+                  <div id="wizPeriodContainer" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5"></div>
+                </div>
+              </div>
+            `}
+            <label class="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer">
+              <input type="checkbox" ${state.wiz.isExamPeriod ? 'checked' : ''} onchange="state.wiz.isExamPeriod=this.checked;" class="mt-0.5 w-4 h-4 rounded text-emerald-600" />
+              <div class="text-xs">
+                <div class="font-bold text-amber-900">평가기간(시험기간)이에요 (선택 사항)</div>
+                <div class="text-amber-800 mt-0.5">평가기간에는 지각·조퇴·결과도 출결신고서 제출이 필요합니다.</div>
+              </div>
+            </label>
+          </div>
+        `;
+        if (!isAbs) {
+          renderPeriodButtons('wizPeriodContainer', state.wiz.periods, 'wiz');
+        }
+      } else if (cur === 5) {
+        bodyBox.innerHTML = `
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">5단계. 출결신고서에 들어갈 구체적 사유를 입력하세요</h3>
+            <p class="text-xs text-slate-500">예: 몸살 및 감기, 치과 진료, 생리통, 가족 경조사 등</p>
+            <input type="text" id="wizReasonInput" value="${escapeXmlText(state.wiz.reasonText)}"
+              oninput="state.wiz.reasonText=this.value;"
+              placeholder="사유를 입력하세요"
+              class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        `;
+      } else if (cur === 6) {
+        const needRep = (state.wiz.type === '결석' || state.wiz.isExamPeriod);
+        const evList = ['진단서', '소견서', '병원처방전', '병원진료확인서', '약봉투', '보호자의견서', '담임의견서', '기타'];
+        bodyBox.innerHTML = `
+          <div class="space-y-4">
+            <h3 class="text-sm font-bold text-slate-900">6단계. 제출 서류 및 증빙 서류를 선택하세요</h3>
+
+            <div class="p-3 rounded-xl border ${needRep ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-slate-100 border-slate-200 text-slate-500'} text-xs font-bold flex items-center justify-between">
+              <span>출결신고서 필요 여부</span>
+              <span>${needRep ? '필요 (자동 선택됨)' : '불필요 (지각·조퇴·결과 비시험기간)'}</span>
+            </div>
+
+            <div class="space-y-2">
+              <div class="text-xs font-bold text-slate-700">증빙 서류 선택 (출결신고서 ■ 체크 반영)</div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                ${evList.map(ev => {
+                  const active = state.wiz.evidenceType === ev;
+                  return `
+                    <button type="button" onclick="selectWizEvidence('${ev}')"
+                      class="py-2.5 px-3 rounded-xl text-xs font-bold border transition ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'}">
+                      ${ev}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+              ${state.wiz.evidenceType === '기타' ? `
+                <input type="text" value="${escapeXmlText(state.wiz.customEvidence)}"
+                  oninput="state.wiz.customEvidence=this.value;"
+                  placeholder="기타 증빙서류명 입력 (예: 가족관계증명서)"
+                  class="w-full mt-2 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold bg-white" />
+              ` : ''}
+            </div>
+          </div>
+        `;
+      } else if (cur === 7) {
+        const st = state.students.find(s => s.id === state.wiz.studentId);
+        const dateLabel = state.wiz.type === '결석'
+          ? `${formatKoreanDate(state.wiz.startDate)} ~ ${formatKoreanDate(state.wiz.endDate)} (${state.wiz.days}일간)`
+          : `${formatKoreanDate(state.wiz.startDate)} (${state.wiz.periods.join(', ') || '교시 미지정'})`;
+        const evLabel = state.wiz.evidenceType === '기타' && state.wiz.customEvidence
+          ? `기타 (${state.wiz.customEvidence})`
+          : state.wiz.evidenceType;
+
+        bodyBox.innerHTML = `
+          <div class="space-y-4">
+            <h3 class="text-sm font-bold text-slate-900">7단계. 입력하신 출결 서류 내용을 최종 확인하세요</h3>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5 text-xs">
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500 font-semibold">대상 학생</span>
+                <span class="font-bold text-slate-900">${state.classInfo.grade}학년 ${state.classInfo.room}반 ${st ? `${st.num}번 ${st.name}` : ''}</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500 font-semibold">출결 구분</span>
+                <span class="font-bold text-emerald-700">${state.wiz.reasonCat} ${state.wiz.type}</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500 font-semibold">기간 / 일수</span>
+                <span class="font-bold text-slate-900">${dateLabel}</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500 font-semibold">사유</span>
+                <span class="font-bold text-slate-900">${state.wiz.reasonText}</span>
+              </div>
+              <div class="flex justify-between py-1">
+                <span class="text-slate-500 font-semibold">증빙 자료</span>
+                <span class="font-bold text-slate-900">${evLabel}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function selectWizType(t) {
+      state.wiz.type = t;
+      state.wiz.maxUnlockedStep = 2;
+      if (t === '결석') state.wiz.periods = [...PERIODS];
+      else if (t === '지각') state.wiz.periods = ['조회', '1교시'];
+      else if (t === '조퇴') state.wiz.periods = ['7교시', '종례'];
+      else state.wiz.periods = ['1교시'];
+      renderWizard();
+    }
+
+    function autoCalcWizDays() {
+      if (!state.wiz.startDate || !state.wiz.endDate) return;
+      const s = new Date(state.wiz.startDate);
+      const e = new Date(state.wiz.endDate);
+      const diff = Math.floor((e - s) / (1000 * 60 * 60 * 24)) + 1;
+      if (diff >= 1) {
+        state.wiz.days = diff;
+        renderWizard();
+      }
+    }
+
+    function selectWizEvidence(ev) {
+      state.wiz.evidenceType = ev;
+      if (ev === '보호자의견서') state.wiz.opinionType = 'parent';
+      else if (ev === '담임의견서') state.wiz.opinionType = 'teacher';
+      else state.wiz.opinionType = 'none';
+      renderWizard();
+    }
+
+    function submitWizardDoc() {
+      const st = state.students.find(s => s.id === state.wiz.studentId);
+      if (!st) return;
+
+      const uniqueId = state.wiz.editingDocId || (`doc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+
+      const docObj = {
+        id: uniqueId,
+        linkedRecordId: state.wiz.linkedRecordId || null,
+        grade: state.classInfo.grade,
+        room: state.classInfo.room,
+        teacher: state.classInfo.teacher,
         studentId: st.id,
         studentNum: st.num,
         studentName: st.name,
-        date,
-        type: state.editForm.type,
-        reasonCat: state.editForm.reasonCat,
-        detail: state.editForm.detail,
-        periods: [...state.editForm.periods],
-        reasonText: reason || '(사유 미입력)'
+        type: state.wiz.type,
+        reasonCat: state.wiz.reasonCat,
+        startDate: state.wiz.startDate,
+        endDate: state.wiz.type === '결석' ? state.wiz.endDate : state.wiz.startDate,
+        days: state.wiz.type === '결석' ? state.wiz.days : 1,
+        periods: [...state.wiz.periods],
+        isExamPeriod: state.wiz.isExamPeriod,
+        reasonText: state.wiz.reasonText.trim(),
+        needReport: (state.wiz.type === '결석' || state.wiz.isExamPeriod),
+        opinionType: state.wiz.opinionType,
+        evidenceType: state.wiz.evidenceType,
+        customEvidence: state.wiz.customEvidence.trim()
       };
 
-      state.selectedCalDate = date;
+      if (state.wiz.editingDocId) {
+        const idx = state.docs.findIndex(d => d.id === state.wiz.editingDocId);
+        if (idx !== -1) state.docs[idx] = docObj;
+        else state.docs.unshift(docObj);
+        showToast('출결 서류 정보가 수정되었습니다.');
+      } else {
+        state.docs.unshift(docObj);
+        showToast(`출결 서류가 목록에 추가되었습니다. (총 ${state.docs.length}건)`);
+      }
+
+      state.wiz.currentStep = 1;
+      state.wiz.maxUnlockedStep = 1;
+      state.wiz.editingDocId = null;
+      state.wiz.linkedRecordId = null;
+      state.wiz.reasonText = '';
+
       saveToStorage();
-      closeEditModal();
-      renderCalendar();
-      renderDayRecords();
-      showToast('출결 기록이 수정되었습니다.');
+      renderWizard();
+      renderDocList();
     }
+
+    function renderDocList() {
+      const container = document.getElementById('docListContainer');
+      const badge = document.getElementById('docListCountBadge');
+      if (!container || !badge) return;
+
+      badge.textContent = `${state.docs.length}건`;
+
+      if (state.docs.length === 0) {
+        container.innerHTML = `
+          <div class="py-16 text-center text-slate-400">
+            <i data-lucide="file-plus" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+            <p class="text-sm font-medium text-slate-500">아직 추가된 출결 서류가 없습니다.</p>
+            <p class="text-xs mt-1">좌측 7단계 순차 작성을 완료하면 이곳에 서류 카드가 생성됩니다.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = state.docs.map(d => {
+        const dateTxt = d.type === '결석'
+          ? `${formatKoreanDate(d.startDate)} ~ ${formatKoreanDate(d.endDate)} (${d.days}일간)`
+          : `${formatKoreanDate(d.startDate)}`;
+        const evTxt = d.evidenceType === '기타' && d.customEvidence
+          ? `기타(${d.customEvidence})`
+          : d.evidenceType;
+
+        return `
+          <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3 shadow-2xs">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-lg bg-slate-800 text-white text-xs font-bold">${d.grade}학년 ${d.room}반 ${d.studentNum}번 ${d.studentName}</span>
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">${d.reasonCat} ${d.type}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="editDocItem('${d.id}')" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-700">수정</button>
+                <button type="button" onclick="deleteDocItem('${d.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-600">삭제</button>
+              </div>
+            </div>
+
+            <div class="text-xs text-slate-600 space-y-1">
+              <div><span class="font-bold text-slate-700">기간:</span> ${dateTxt}</div>
+              <div><span class="font-bold text-slate-700">사유:</span> ${d.reasonText}</div>
+              <div><span class="font-bold text-slate-700">증빙:</span> ${evTxt}</div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+              ${d.needReport ? `
+                <button type="button" onclick="downloadHwpxDoc('report', '${d.id}')"
+                  class="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>출결신고서 받기</span>
+                </button>
+              ` : `
+                <div class="py-2 px-2.5 rounded-xl bg-slate-200/70 text-slate-400 text-[11px] font-semibold text-center">신고서 불필요</div>
+              `}
+              <button type="button" onclick="downloadHwpxDoc('parent', '${d.id}')"
+                class="py-2 px-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>보호자의견서 받기</span>
+              </button>
+              <button type="button" onclick="downloadHwpxDoc('teacher', '${d.id}')"
+                class="py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>담임의견서 받기</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function editDocItem(id) {
+      const d = state.docs.find(item => item.id === id);
+      if (!d) return;
+      state.wiz.editingDocId = d.id;
+      state.wiz.linkedRecordId = d.linkedRecordId;
+      state.wiz.studentId = d.studentId;
+      state.wiz.type = d.type;
+      state.wiz.reasonCat = d.reasonCat;
+      state.wiz.startDate = d.startDate;
+      state.wiz.endDate = d.endDate;
+      state.wiz.days = d.days;
+      state.wiz.periods = [...d.periods];
+      state.wiz.isExamPeriod = d.isExamPeriod;
+      state.wiz.reasonText = d.reasonText;
+      state.wiz.needReport = d.needReport;
+      state.wiz.opinionType = d.opinionType;
+      state.wiz.evidenceType = d.evidenceType;
+      state.wiz.customEvidence = d.customEvidence;
+      state.wiz.currentStep = 1;
+      state.wiz.maxUnlockedStep = 7;
+
+      renderWizard();
+      showToast('좌측 작성 창에서 내용을 수정한 뒤 7단계에서 수정 완료를 눌러주세요.');
+    }
+
+    function deleteDocItem(id) {
+      openConfirmDialog('출결 서류 삭제', '선택한 출결 서류 항목을 목록에서 삭제하시겠습니까?', () => {
+        state.docs = state.docs.filter(d => d.id !== id);
+        saveToStorage();
+        renderDocList();
+        showToast('출결 서류가 목록에서 삭제되었습니다.', 'info');
+      });
+    }
+
+    function confirmClearAllDocs() {
+      if (state.docs.length === 0) return;
+      openConfirmDialog('작성된 출결 서류 목록 전체 비우기', '목록에 있는 모든 출결 서류를 삭제하시겠습니까?', () => {
+        state.docs = [];
+        saveToStorage();
+        renderDocList();
+        showToast('출결 서류 목록이 모두 비워졌습니다.', 'info');
+      });
+    }
+
+    // =========================================================================
+    // 8. 학교 원본 양식(.hwpx) 등록 모달 및 치환 엔진
+    // =========================================================================
+    function openTemplateModal() {
+      updateTemplateStatusUI();
+      const modal = document.getElementById('templateUploadModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeTemplateModal() {
+      const modal = document.getElementById('templateUploadModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateTemplateStatusUI() {
+      const count = ['report', 'teacher', 'parent'].filter(k => state.templates[k]?.base64).length;
+      const btnText = document.getElementById('templateStatusText');
+      const btn = document.getElementById('templateStatusBtn');
+      if (btnText) btnText.textContent = `학교 양식(.hwpx) 등록 (${count}/3)`;
+      if (btn) {
+        btn.className = count === 3
+          ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition shadow-2xs'
+          : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition shadow-2xs';
+      }
+
+      ['report', 'teacher', 'parent'].forEach(k => {
+        const el = document.getElementById(`tplName-${k}`);
+        if (el) {
+          el.textContent = state.templates[k]?.name ? `등록됨: ${state.templates[k].name}` : '미등록';
+          el.className = state.templates[k]?.name ? 'text-[11px] text-emerald-700 font-bold truncate mt-0.5' : 'text-[11px] text-slate-500 truncate mt-0.5';
+        }
+      });
+    }
+
+    function handleTemplateFileUpload(kind, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const bytes = new Uint8Array(e.target.result);
+          let binary = '';
+          const chunkSize = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+          }
+          const base64 = btoa(binary);
+
+          state.templates[kind] = {
+            name: file.name,
+            base64: base64
+          };
+          saveToStorage();
+          updateTemplateStatusUI();
+          showToast(`${file.name} 양식이 등록되었습니다.`);
+        } catch (err) {
+          console.error(err);
+          showToast('양식 파일을 읽는 중 오류가 발생했습니다.', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function clearUploadedTemplates() {
+      state.templates = { report: null, teacher: null, parent: null };
+      saveToStorage();
+      updateTemplateStatusUI();
+      showToast('등록된 학교 양식 3종이 모두 초기화되었습니다.', 'info');
+    }
+
+    function escapeXmlText(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    // 선생님이 정의하신 정확한 {{}} 표식 치환 맵 생성
+    function buildPlaceholderMap(docType, d) {
+      const [sYear, sMonth, sDay] = (d.startDate || '2026-01-01').split('-');
+      const [eYear, eMonth, eDay] = (d.endDate || d.startDate || '2026-01-01').split('-');
+
+      const shortYear = String(Number(sYear) % 100).padStart(2, '0');
+      const startMonthNum = String(Number(sMonth));
+      const startDayNum = String(Number(sDay));
+      const endMonthNum = String(Number(eMonth));
+      const endDayNum = String(Number(eDay));
+
+      const map = {
+        '학년': String(d.grade || ''),
+        '반': String(d.room || ''),
+        '번호': String(d.studentNum || ''),
+        '번': String(d.studentNum || ''),
+        '성명': String(d.studentName || ''),
+        '학생이름': String(d.studentName || ''),
+        '이름': String(d.studentName || ''),
+        '년도': shortYear,
+        '시작년도': shortYear,
+        '끝년도': String(Number(eYear) % 100).padStart(2, '0'),
+        '시작월': startMonthNum,
+        '시작일': startDayNum,
+        '끝월': endMonthNum,
+        '끝일': endDayNum,
+        '일수': String(d.days || 1)
+      };
+
+      // 1. 출결신고서 전용 표식
+      if (docType === 'report') {
+        const comboKey = `${d.reasonCat}${d.type}`; // 예: 질병결석, 인정결석, 질병지각, 인정지각, 질병조퇴, 인정조퇴, 질병결과, 인정결과
+        const allCombos = [
+          '질병결석', '인정결석',
+          '질병지각', '인정지각',
+          '질병조퇴', '인정조퇴',
+          '질병결과', '인정결과'
+        ];
+        allCombos.forEach(k => {
+          map[k] = (k === comboKey) ? '○' : '';
+        });
+
+        // 출결신고서에만 사유 기입
+        map['사유'] = String(d.reasonText || '');
+        // 기타 증빙서류 직접 입력 시 {{증빙서류}}에 입력한 내용 기입, 그 외에는 빈칸 처리
+        map['증빙서류'] = (d.evidenceType === '기타' && d.customEvidence) ? String(d.customEvidence) : '';
+      } else {
+        // 2. 보호자 의견서 / 담임 의견서 전용 표식
+        const cat = d.reasonCat; // 질병, 인정, 미인정, 기타
+        map['질병'] = (cat === '질병') ? '○' : '';
+        map['인정'] = (cat === '인정') ? '○' : '';
+        map['기타'] = (cat === '기타' || cat === '미인정') ? '○' : '';
+        map['질'] = map['질병'];
+        map['인'] = map['인정'];
+        map['기'] = map['기타'];
+
+        // 의견서에는 사유를 입력하지 않음
+        map['사유'] = '';
+        map['증빙서류'] = '';
+      }
+
+      return map;
+    }
+
+    // XML의 각 <hp:run>(글자 서식/밑줄 단위)을 100% 보존하면서 {{...}} 표식 및 증빙 체크박스를 치환
+    function replacePlaceholdersInHwpxXml(xml, docType, d) {
+      const pMap = buildPlaceholderMap(docType, d);
+
+      // 1) 한 문단(<hp:p>...</hp:p>) 내부에서 각 <hp:t>의 고유 서식(밑줄 등 charPrIDRef)을 유지하며 치환
+      xml = xml.replace(/<hp:p\b[\s\S]*?<\/hp:p>/g, (pBlock) => {
+        const tRegex = /<hp:t\b[^>]*>([\s\S]*?)<\/hp:t>/g;
+        const matches = [];
+        let m;
+        while ((m = tRegex.exec(pBlock)) !== null) {
+          matches.push({
+            full: m[0],
+            text: m[1],
+            index: m.index,
+            end: m.index + m[0].length
+          });
+        }
+        if (matches.length === 0) return pBlock;
+
+        const combinedText = matches.map(item => item.text).join('');
+        if (!combinedText.includes('{{') && !(docType === 'report' && combinedText.includes('□'))) {
+          return pBlock;
+        }
+
+        // 각 <hp:t> 조각 단위로 분할된 {{ ... }} 토큰을 원래 서식(밑줄 <hp:run>) 위치에 정확히 매핑
+        const texts = matches.map(item => item.text);
+
+        // 1-A) {{ 와 }} 가 여러 <hp:t>에 걸쳐 쪼개진 경우에만 시작 토큰이 있는 <hp:t>로 모으고 나머지 조각 제거
+        let openIdx = -1;
+        for (let i = 0; i < texts.length; i++) {
+          let str = texts[i];
+          if (openIdx !== -1) {
+            const closePos = str.indexOf('}}');
+            if (closePos !== -1) {
+              texts[openIdx] += str.slice(0, closePos + 2);
+              texts[i] = str.slice(closePos + 2);
+              openIdx = -1;
+              i--; // 남은 뒷부분에 또 {{ 가 있을 수 있으므로 재검사
+            } else {
+              texts[openIdx] += str;
+              texts[i] = '';
+            }
+          } else {
+            const lastOpen = str.lastIndexOf('{{');
+            const lastClose = str.lastIndexOf('}}');
+            if (lastOpen !== -1 && lastOpen > lastClose) {
+              openIdx = i;
+            }
+          }
+        }
+
+        // 1-B) 각 <hp:t>가 자신의 밑줄/글꼴 서식(<hp:run charPrIDRef="...">)을 그대로 유지한 채 치환
+        // 단, '학 생 {{학생이름}} (서명 또는 인)' 줄의 경우 이름 글자 폭만큼 앞뒤 공백을 자동 조절해
+        // 위 줄 '보호자(법정대리인) (서명 또는 인)'과 '(서명 또는 인)' 끝 위치가 정확히 일치하도록 정렬
+        const isStudentSignLine = docType === 'report' &&
+          combinedText.includes('(서명 또는 인)') &&
+          (combinedText.includes('학생이름') || combinedText.includes('성명') || /학\s*생/.test(combinedText));
+
+        for (let i = 0; i < texts.length; i++) {
+          if (isStudentSignLine && /\{\{\s*(학생이름|성명|이름)\s*\}\}/.test(texts[i])) {
+            texts[i] = texts[i].replace(/(\s*)\{\{\s*(학생이름|성명|이름)\s*\}\}(\s*)/g, (raw, leadSp, key, trailSp) => {
+              const nameVal = escapeXmlText(pMap[key.trim()] || '');
+              // 한글 1글자 폭 ≈ 반각 공백 2칸 분량으로 환산하여 기존 공백에서 차감
+              const nameHalfWidth = Array.from(pMap[key.trim()] || '').reduce((acc, ch) => {
+                return acc + (ch.charCodeAt(0) > 255 ? 2 : 1);
+              }, 0);
+              const totalSpaces = leadSp.length + trailSp.length;
+              if (totalSpaces > nameHalfWidth) {
+                const remainSpaces = totalSpaces - nameHalfWidth;
+                const leftKeep = Math.min(leadSp.length, Math.max(1, Math.floor(remainSpaces / 2)));
+                const rightKeep = Math.max(1, remainSpaces - leftKeep);
+                return ' '.repeat(leftKeep) + nameVal + ' '.repeat(rightKeep);
+              }
+              return `${leadSp}${nameVal}${trailSp}`;
+            });
+          } else {
+            texts[i] = texts[i].replace(/\{\{\s*([^}]+?)\s*\}\}/g, (raw, key) => {
+              const cleanKey = key.trim();
+              if (Object.prototype.hasOwnProperty.call(pMap, cleanKey)) {
+                return escapeXmlText(pMap[cleanKey]);
+              }
+              return '';
+            });
+          }
+        }
+
+        // 만약 공백과 {{학생이름}}이 인접한 다른 <hp:t> 조각으로 분리되어 있는 경우도 함께 보정
+        if (isStudentSignLine) {
+          const nameStr = String(d.studentName || '');
+          const nameHalfWidth = Array.from(nameStr).reduce((acc, ch) => acc + (ch.charCodeAt(0) > 255 ? 2 : 1), 0);
+          let joinedSign = texts.join('');
+          // '학 생' 뒤 공백 + 이름 + '(서명 또는 인)' 앞 공백의 총 길이를 원본 빈칸 폭에 맞춰 재조정
+          joinedSign = joinedSign.replace(/(학\s*생)(\s+)([^\s(]+)(\s+)(\(서명 또는 인\))/, (m, lbl, sp1, nm, sp2, sign) => {
+            const origSpan = sp1.length + sp2.length;
+            if (origSpan > nameHalfWidth) {
+              const rem = origSpan - nameHalfWidth;
+              const s1 = Math.max(1, Math.min(sp1.length, Math.floor(rem / 2)));
+              const s2 = Math.max(1, rem - s1);
+              return `${lbl}${' '.repeat(s1)}${nm}${' '.repeat(s2)}${sign}`;
+            }
+            return m;
+          });
+          // 재조정된 전체 문자열을 첫 번째 비어있지 않은 텍스트 조각에 반영하고 나머지 공백 조각 정리
+          let firstNonEmpty = texts.findIndex(t => t.length > 0);
+          if (firstNonEmpty !== -1) {
+            for (let k = 0; k < texts.length; k++) {
+              texts[k] = (k === firstNonEmpty) ? joinedSign : '';
+            }
+          }
+        }
+
+        // 1-C) 출결신고서 증빙자료 □ -> ■ 체크 교체 (문단 내 <hp:t> 조각에 나뉘어 있어도 정확히 인식)
+        if (docType === 'report' && d.evidenceType) {
+          const fullAfterPlaceholder = texts.join('');
+          if (fullAfterPlaceholder.includes('□')) {
+            const evPatterns = {
+              '진단서': /□(\s*진\s*단\s*서)/,
+              '소견서': /□(\s*소\s*견\s*서)/,
+              '병원처방전': /□(\s*병\s*원\s*처\s*방\s*전)/,
+              '병원진료확인서': /□(\s*병\s*원\s*진\s*료\s*확\s*인\s*서)/,
+              '약봉투': /□(\s*약\s*봉\s*투)/,
+              '보호자의견서': /□(\s*보\s*호\s*자\s*의\s*견\s*서)/,
+              '담임의견서': /□(\s*담\s*임\s*의\s*견\s*서)/,
+              '기타': /□(\s*기\s*타)/
+            };
+            const targetRegex = evPatterns[d.evidenceType];
+            if (targetRegex) {
+              const mBox = fullAfterPlaceholder.match(targetRegex);
+              if (mBox && typeof mBox.index === 'number') {
+                const targetBoxGlobalIdx = mBox.index;
+                let cursor = 0;
+                for (let k = 0; k < texts.length; k++) {
+                  const len = texts[k].length;
+                  if (targetBoxGlobalIdx >= cursor && targetBoxGlobalIdx < cursor + len) {
+                    const localIdx = targetBoxGlobalIdx - cursor;
+                    texts[k] = texts[k].slice(0, localIdx) + '■' + texts[k].slice(localIdx + 1);
+                    break;
+                  }
+                  cursor += len;
+                }
+              }
+            }
+          }
+        }
+
+        // 1-D) 원본 <hp:p> 블록 재조립 (각 <hp:run>의 밑줄·자간·공백 속성 100% 보존)
+        let resultP = '';
+        let lastPos = 0;
+        matches.forEach((item, idx) => {
+          resultP += pBlock.slice(lastPos, item.index);
+          const openTagMatch = item.full.match(/^<hp:t\b[^>]*>/);
+          const openTag = openTagMatch ? openTagMatch[0] : '<hp:t>';
+          resultP += `${openTag}${texts[idx]}</hp:t>`;
+          lastPos = item.end;
+        });
+        resultP += pBlock.slice(lastPos);
+
+        // 치환이 일어난 문단만 기존 줄바꿈 캐시(<hp:linesegarray>)를 제거해 한글이 열 때 좌표를 자동 재계산하도록 유도
+        resultP = resultP.replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g, '');
+        return resultP;
+      });
+
+      return xml;
+    }
+
+    // 한컴오피스 문서 보안 설정 '높음'에서도 변조/손상 경고 없이 열리도록
+    // 원본 HWPX ZIP의 첫 번째 엔트리(mimetype)를 순수 무압축(STORE) 바이너리 구조로 보장하고
+    // 미리보기 이미지 충돌 및 ZIP 확장 필드를 제거한 순수 HWPX 패키저
+    async function buildStrictHwpxBlob(srcZip, updatedXml, plainSummary) {
+      const outZip = new JSZip();
+
+      // 1. 반드시 가장 첫 번째 엔트리로 mimetype을 무압축(STORE) 등록 (KS X 6101 HWPX 필수 규격)
+      const mimeBytes = new TextEncoder().encode('application/hwp+zip');
+      outZip.file('mimetype', mimeBytes, {
+        compression: 'STORE',
+        createFolders: false
+      });
+
+      // 2. 원본 ZIP 내부의 모든 파일을 원본 순서대로 유지하며 본문 및 매니페스트 정합성 보장
+      const entryNames = Object.keys(srcZip.files);
+      for (const name of entryNames) {
+        if (name === 'mimetype') continue;
+        // 본문과 달라진 기존 썸네일 이미지는 제거하여 보안 '높음' 무결성 충돌 방지
+        if (name === 'Preview/PrvImage.png') continue;
+
+        const entry = srcZip.files[name];
+        if (entry.dir) continue;
+
+        if (name === 'Contents/section0.xml') {
+          outZip.file(name, updatedXml, {
+            compression: 'DEFLATE',
+            compressionOptions: { level: 6 },
+            createFolders: false
+          });
+        } else if (name === 'Preview/PrvText.txt') {
+          outZip.file(name, plainSummary, {
+            compression: 'DEFLATE',
+            createFolders: false
+          });
+        } else if (name === 'Contents/content.hpf') {
+          let hpfXml = await entry.async('string');
+          // 제거된 PrvImage.png 참조를 content.hpf에서 함께 정리
+          hpfXml = hpfXml.replace(/<opf:item[^>]*PrvImage\.png[^>]*\/>/g, '');
+          outZip.file(name, hpfXml, {
+            compression: 'DEFLATE',
+            createFolders: false
+          });
+        } else {
+          const rawBytes = await entry.async('uint8array');
+          outZip.file(name, rawBytes, {
+            compression: 'DEFLATE',
+            createFolders: false
+          });
+        }
+      }
+
+      const rawArrayBuffer = await outZip.generateAsync({
+        type: 'arraybuffer',
+        platform: 'DOS'
+      });
+
+      // 3. 바이너리 레벨 검증: ZIP 첫 번째 로컬 파일 헤더의 압축 방식(8~9번째 바이트)이 반드시 0x0000(STORE)인지 보장
+      const view = new DataView(rawArrayBuffer);
+      if (view.getUint32(0, true) === 0x04034b50) {
+        view.setUint16(8, 0, true); // compression method = 0 (STORE)
+      }
+
+      return new Blob([rawArrayBuffer], { type: 'application/hwp+zip' });
+    }
+
+    async function downloadHwpxDoc(docType, docId) {
+      const tpl = state.templates[docType];
+      if (!tpl || !tpl.base64) {
+        showToast('먼저 상단의 [학교 양식(.hwpx) 등록]에서 해당 양식을 업로드해 주세요.', 'error');
+        openTemplateModal();
+        return;
+      }
+
+      const d = state.docs.find(item => item.id === docId);
+      if (!d) return;
+
+      try {
+        // Base64 -> Uint8Array 디코딩
+        const binaryStr = atob(tpl.base64);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) {
+          bytes[i] = binaryStr.charCodeAt(i);
+        }
+
+        const srcZip = await JSZip.loadAsync(bytes);
+        const sectionFile = srcZip.file('Contents/section0.xml');
+        if (!sectionFile) {
+          showToast('올바른 HWPX 문서 구조가 아닙니다. (section0.xml 없음)', 'error');
+          return;
+        }
+
+        const originalXml = await sectionFile.async('string');
+        const updatedXml = replacePlaceholdersInHwpxXml(originalXml, docType, d);
+        const plainSummary = `${d.grade}학년 ${d.room}반 ${d.studentNum}번 ${d.studentName} (${d.reasonCat} ${d.type})`;
+
+        const blob = await buildStrictHwpxBlob(srcZip, updatedXml, plainSummary);
+
+        const docTitle = docType === 'report'
+          ? '출결신고서'
+          : docType === 'parent'
+          ? '보호자의견서'
+          : '담임의견서';
+
+        const fileName = `${d.grade}학년${d.room}반_${d.studentNum}번_${d.studentName}_${docTitle}.hwpx`;
+        saveAs(blob, fileName);
+        showToast(`${fileName} 파일이 다운로드되었습니다.`);
+      } catch (err) {
+        console.error('HWPX generation error:', err);
+        showToast('한글(.hwpx) 파일 생성 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 9. 앱 초기 실행 (DOMContentLoaded)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage();
+
+      const gradeEl = document.getElementById('classGrade');
+      const roomEl = document.getElementById('classRoom');
+      const teacherEl = document.getElementById('teacherName');
+      const attDateEl = document.getElementById('attDate');
+
+      if (gradeEl) gradeEl.value = state.classInfo.grade || '';
+      if (roomEl) roomEl.value = state.classInfo.room || '';
+      if (teacherEl) teacherEl.value = state.classInfo.teacher || '';
+      if (attDateEl) {
+        attDateEl.value = state.attForm.date;
+        attDateEl.addEventListener('change', (e) => {
+          state.attForm.date = e.target.value;
+          updateAttPreview();
+        });
+      }
+
+      updateHeaderBadge();
+      renderRoster();
+      renderAttFormUI();
+      renderCalendar();
+      renderWizard();
+      renderDocList();
+      updateTemplateStatusUI();
+      lucide.createIcons();
+    });
   </script>
 </body>
 </html>
